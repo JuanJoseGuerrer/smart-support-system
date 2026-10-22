@@ -1,4 +1,5 @@
-import React from 'react'
+import React from "react"
+import { Link } from "react-router"
 
 export default function Header() {
   return (
@@ -23,7 +24,7 @@ export default function Header() {
             </div>
         </div>
         <div className="hover:bg-[#077894] p-2 rounded-xl hover:text-white">
-            <a href="#"><h1>Iniciar Sesión</h1></a>
+            <Link to="/login"><h1>Iniciar Sesión</h1></Link>
         </div>
     </header>
   )
