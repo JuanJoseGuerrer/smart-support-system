@@ -1,0 +1,16 @@
+# Variables de entorno 
+.env
+.env.local
+.env.*.local
+
+# Módulos de Node
+node_modules/
+
+# Archivos de registros y logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+logs/
+*.log
+
+.vscode/

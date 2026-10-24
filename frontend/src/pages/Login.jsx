@@ -31,19 +31,15 @@ function FieldError({ id, message }) {
   );
 }
 
-// Acepta número de documento (solo dígitos) o correo electrónico
-function validar({ identificador, contrasena }) {
+// Validación simplificada solo para correo electrónico
+function validar({ correo_electronico, contrasena }) {
   const errores = {};
-  const id = identificador.trim();
+  const correo = correo_electronico.trim();
 
-  if (!id) {
-    errores.identificador = "Escribe tu número de documento o tu correo.";
-  } else if (id.includes("@")) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(id)) {
-      errores.identificador = "El correo no tiene un formato válido.";
-    }
-  } else if (!/^\d{6,12}$/.test(id)) {
-    errores.identificador = "El documento debe tener solo números (entre 6 y 12 dígitos).";
+  if (!correo) {
+    errores.correo_electronico = "Escribe tu correo electrónico.";
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+    errores.correo_electronico = "El correo electrónico no tiene un formato válido.";
   }
 
   if (!contrasena) errores.contrasena = "Escribe tu contraseña.";
@@ -51,7 +47,7 @@ function validar({ identificador, contrasena }) {
 }
 
 export default function Login({ onSuccess }) {
-  const [form, setForm] = useState({ identificador: "", contrasena: "" });
+  const [form, setForm] = useState({ correo_electronico: "", contrasena: "" });
   const [errores, setErrores] = useState({});
   const [errorServidor, setErrorServidor] = useState("");
   const [verContrasena, setVerContrasena] = useState(false);
@@ -74,7 +70,7 @@ export default function Login({ onSuccess }) {
     setErrorServidor("");
     try {
       const data = await login({
-        identificador: form.identificador.trim(),
+        correo_electronico: form.correo_electronico.trim(),
         contrasena: form.contrasena,
       });
       onSuccess?.(data);
@@ -111,7 +107,7 @@ export default function Login({ onSuccess }) {
           </div>
 
           <h1 className="text-3xl font-bold tracking-tight text-navy">Iniciar sesión</h1>
-          <p className="mt-2 text-slate-600">Usa tu número de documento o tu correo electrónico.</p>
+          <p className="mt-2 text-slate-600">Ingresa tu correo electrónico registrado.</p>
 
           {errorServidor && (
             <div
@@ -125,22 +121,22 @@ export default function Login({ onSuccess }) {
 
           <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
             <div>
-              <label htmlFor="identificador" className="mb-1.5 block text-sm font-semibold text-navy">
-                Documento o correo electrónico
+              <label htmlFor="correo_electronico" className="mb-1.5 block text-sm font-semibold text-navy">
+                Correo electrónico
               </label>
               <input
-                id="identificador"
-                name="identificador"
-                type="text"
-                autoComplete="username"
-                placeholder="Ej: 1090512334 o nombre@empresa.com"
-                value={form.identificador}
+                id="correo_electronico"
+                name="correo_electronico"
+                type="email"
+                autoComplete="email"
+                placeholder="Ej: usuario@empresa.com"
+                value={form.correo_electronico}
                 onChange={handleChange}
-                aria-invalid={Boolean(errores.identificador)}
-                aria-describedby={errores.identificador ? "identificador-error" : undefined}
-                className={`${inputBase} ${errores.identificador ? "border-red-400" : "border-slate-300"}`}
+                aria-invalid={Boolean(errores.correo_electronico)}
+                aria-describedby={errores.correo_electronico ? "correo-error" : undefined}
+                className={`${inputBase} ${errores.correo_electronico ? "border-red-400" : "border-slate-300"}`}
               />
-              <FieldError id="identificador-error" message={errores.identificador} />
+              <FieldError id="correo-error" message={errores.correo_electronico} />
             </div>
 
             <div>
