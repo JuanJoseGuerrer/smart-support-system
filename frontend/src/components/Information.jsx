@@ -2,8 +2,8 @@ import React from 'react'
 
 export default function Information() {
   return (
-    <div className="bg-white p-5 h-150 mt-10">
-        <div className="text-left mb-12">
+    <div id="information" className="bg-white p-5 h-150 mt-25">
+      <div className="text-left mb-12">
         <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900">
           Soporte y apoyo en todos los modulos contratados.
         </h2>

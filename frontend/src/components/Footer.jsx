@@ -2,7 +2,7 @@ import React from 'react'
 
 export default function Footer() {
   return (
-    <footer className="bg-slate-900 text-slate-400 py-12 px-6">
+    <footer id="footer" className="bg-slate-900 text-slate-400 py-12 px-6">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
         
         <div className="md:col-span-1">

@@ -14,13 +14,13 @@ export default function Header() {
       </div>
         <div className="flex gap-10">
             <div className="hover:bg-[#077894] p-2 hover:shadow-md rounded-xl hover:text-white">
-                <a href="#"><h1>Información</h1></a>
+                <a href="#information"><h1>Información</h1></a>
             </div>
             <div className="hover:bg-[#077894] p-2 hover:shadow-md rounded-xl hover:text-white">
-                <a href="#"><h1>Tickets</h1></a>
+                <a href="#ticket"><h1>Tickets</h1></a>
             </div>
             <div className="hover:bg-[#077894] p-2 hover:shadow-md rounded-xl hover:text-white">
-                <a href="#"><h1>¿Cómo funciona?</h1></a>
+                <a href="#funcion"><h1>¿Cómo funciona?</h1></a>
             </div>
         </div>
         <div className="hover:bg-[#077894] p-2 rounded-xl hover:text-white">
