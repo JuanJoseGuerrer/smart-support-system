@@ -1,12 +1,22 @@
 import Login from "./pages/Login";
 import Home from "./pages/Home";
+import PortalLayout from "./pages/portal/PortalLayout"
 import { Routes, Route } from "react-router"; 
+import ProtectedRoute from './routes/ProtectedRoute'
+import Tickets from "./pages/portal/Tickets"
+
 
 export default function App() {
   return (
     <Routes>
       <Route index element={<Home />} />
       <Route path="login" element={<Login />} />
+
+      <Route element={<ProtectedRoute />}>
+        <Route path="portal" element={<PortalLayout />}>
+          <Route path="tickets" element={<Tickets />} />
+        </Route>
+    </Route>
     </Routes>
   );
 }

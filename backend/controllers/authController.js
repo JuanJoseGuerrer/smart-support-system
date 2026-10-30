@@ -81,6 +81,13 @@ export const iniciarSesion = async (req, res) => {
     
     console.log("--> Datos recibidos en req.body:", req.body);
 
+    if (typeof correo_electronico !== 'string' || typeof contrasena !== 'string') {
+      return res.status(400).json({
+        ok: false,
+        mensaje: 'Escribe tu correo electrónico y tu contraseña.'
+      });
+    }
+
     const usuario = await User.findOne({ correo_electronico });
     if (!usuario) {
       console.log("--> FALLO 401: Usuario no encontrado con el correo:", correo_electronico);
@@ -133,7 +140,10 @@ export const iniciarSesion = async (req, res) => {
         roles: usuario.roles,
         cliente_info: usuario.cliente_info
       }
+
     });
+
+    
 
     console.log('EXITOOOOO AL INGRESAR');
 
