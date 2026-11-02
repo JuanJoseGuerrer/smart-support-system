@@ -90,6 +90,10 @@ const UsuarioSchema = new mongoose.Schema({
     enum: ['activo', 'inactivo', 'suspendido'],
     default: 'activo'
   },
+  ultimo_acceso: {
+  type: Date,
+  default: null
+},
   // Subdocumento opcional: solo poblado si el usuario incluye el rol 'Cliente'
   cliente_info: {
     type: ClienteInfoSchema,

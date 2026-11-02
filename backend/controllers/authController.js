@@ -1,134 +1,92 @@
-import User from '../models/User.js'; 
-// import bcrypt from 'bcryptjs';
+import User from '../models/User.js';
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
-/**
- * @desc    Registrar un nuevo usuario (Administrador o Cliente)
- * @route   POST /api/auth/register
- * @access  Private/Admin
-export const registrarUsuario = async (req, res) => {
-  try {
-    const {
-      primer_nombre,
-      segundo_nombre,
-      primer_apellido,
-      segundo_apellido,
-      correo_electronico,
-      documento,
-      telefono,
-      contrasena,
-      roles,
-      cliente_info
-    } = req.body;
-
-    const usuarioExistente = await User.findOne({
-      $or: [{ correo_electronico }, { documento }]
-    });
-
-    if (usuarioExistente) {
-      return res.status(400).json({
-        ok: false,
-        mensaje: 'El correo electrónico o el número de documento ya se encuentra registrado.'
-      });
-    }
-
-    const salt = await bcrypt.genSalt(10);
-    const contrasenaEncriptada = await bcrypt.hash(contrasena, salt);
-
-    const nuevoUsuario = new User({
-      primer_nombre,
-      segundo_nombre,
-      primer_apellido,
-      segundo_apellido,
-      correo_electronico,
-      documento,
-      telefono,
-      contrasena: contrasenaEncriptada,
-      roles: roles || ['Cliente'],
-      cliente_info: roles?.includes('Cliente') ? cliente_info : null
-    });
-
-    await nuevoUsuario.save();
-
-    return res.status(201).json({
-      ok: true,
-      mensaje: 'Usuario registrado exitosamente',
-      usuario: {
-        id: nuevoUsuario._id,
-        nombre: `${nuevoUsuario.primer_nombre} ${nuevoUsuario.primer_apellido}`,
-        correo: nuevoUsuario.correo_electronico,
-        roles: nuevoUsuario.roles
-      }
-    });
-
-  } catch (error) {
-    console.error('Error en registrarUsuario:', error);
-    return res.status(500).json({
-      ok: false,
-      mensaje: 'Error interno del servidor al registrar el usuario',
-      error: error.message
-    });
-  }
-};
-
- * @desc    Iniciar sesión de usuario
- * @route   POST /api/auth/login
- * @access  Public
- */
+// POST /api/auth/login
+// Acceso: Público
 export const iniciarSesion = async (req, res) => {
   try {
     const { correo_electronico, contrasena } = req.body;
-    
-    console.log("--> Datos recibidos en req.body:", req.body);
 
-    if (typeof correo_electronico !== 'string' || typeof contrasena !== 'string') {
+    // Validar que se hayan enviado los datos
+    if (
+      typeof correo_electronico !== 'string' ||
+      typeof contrasena !== 'string' ||
+      !correo_electronico.trim() ||
+      !contrasena
+    ) {
       return res.status(400).json({
         ok: false,
         mensaje: 'Escribe tu correo electrónico y tu contraseña.'
       });
     }
 
-    const usuario = await User.findOne({ correo_electronico });
+    // Buscar al usuario por su correo
+    const correo = correo_electronico.trim().toLowerCase();
+
+    const usuario = await User.findOne({
+      correo_electronico: correo
+    });
+
     if (!usuario) {
-      console.log("--> FALLO 401: Usuario no encontrado con el correo:", correo_electronico);
       return res.status(401).json({
         ok: false,
-        mensaje: 'Credenciales inválidas. Verifique el correo'
+        mensaje: 'Credenciales inválidas.'
       });
     }
 
+    // Comprobar que la cuenta esté activa
     if (usuario.estado !== 'activo') {
       return res.status(403).json({
         ok: false,
-        mensaje: 'Su cuenta se encuentra inactiva o suspendida. Contacte al administrador.'
+        mensaje: 'Tu cuenta se encuentra inactiva o suspendida.'
       });
     }
 
-    // Validación mediante bcrypt.compare para contraseñas encriptadas
-    const contrasenaValida = contrasena === usuario.contrasena;
-    console.log("Contraseña válida", contrasenaValida);
+    // Comparar la contraseña ingresada con el hash guardado
+    const contrasenaValida = await bcrypt.compare(
+      contrasena,
+      usuario.contrasena
+    );
+
     if (!contrasenaValida) {
       return res.status(401).json({
         ok: false,
-        mensaje: 'Credenciales inválidas. Verifique la contraseña.'
+        mensaje: 'Credenciales inválidas.'
       });
     }
 
+    // Verificar que exista la clave secreta para generar el token
+    if (!process.env.JWT_SECRET) {
+      console.error('Falta configurar JWT_SECRET en el archivo .env');
+
+      return res.status(500).json({
+        ok: false,
+        mensaje: 'Error de configuración del servidor.'
+      });
+    }
+
+    // Registrar la fecha y hora del último acceso
+    await User.updateOne(
+      { _id: usuario._id },
+      { $set: { ultimo_acceso: new Date() } }
+    );
+
+    // Información que se incluirá en el token
     const payload = {
-      uid: usuario._id,
+      uid: usuario._id.toString(),
       nombre: usuario.primer_nombre,
-      roles: usuario.roles,
-      modulos_activos: usuario.cliente_info ? usuario.cliente_info.modulos_activos : []
+      roles: usuario.roles
     };
 
+    // Generar token JWT con duración de 8 horas
     const token = jwt.sign(
       payload,
       process.env.JWT_SECRET,
       { expiresIn: '8h' }
     );
 
-    console.log('LOGIN EXITOSO');
-
+    // Responder sin enviar la contraseña ni su hash
     return res.status(200).json({
       ok: true,
       mensaje: 'Inicio de sesión exitoso',
@@ -140,19 +98,14 @@ export const iniciarSesion = async (req, res) => {
         roles: usuario.roles,
         cliente_info: usuario.cliente_info
       }
-
     });
-
-    
-
-    console.log('EXITOOOOO AL INGRESAR');
 
   } catch (error) {
     console.error('Error en iniciarSesion:', error);
+
     return res.status(500).json({
       ok: false,
-      mensaje: 'Error interno del servidor al iniciar sesión',
-      error: error.message
+      mensaje: 'Error interno del servidor al iniciar sesión.'
     });
   }
 };
