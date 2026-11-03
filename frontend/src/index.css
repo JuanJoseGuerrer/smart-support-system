@@ -11,3 +11,32 @@
   --color-mist: #f3f5f7;    
   --color-mint: #5eead4;      
 }
+
+@layer components {
+  .campo-formulario {
+    @apply w-full border border-slate-200 bg-white px-3 py-2.5
+    text-sm text-slate-800 outline-none
+    transition-colors focus:border-blue-500;
+  }
+}
+
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-view {
+  animation: viewEnter 240ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-view {
+    animation: none;
+  }
+}
