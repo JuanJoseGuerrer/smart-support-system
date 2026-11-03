@@ -106,3 +106,13 @@ export const cancelarTicket = async (id, { motivo }) => {
 
   return adaptarTicket(data);
 };
+
+// GET /api/tickets/estadisticas/activos
+export const obtenerResumenTicketsActivos = async () => {
+  return await peticion("/estadisticas/activos");
+};
+
+// GET /api/tickets/estadisticas/por-prioridad
+export const obtenerTicketsPorPrioridad = async () => {
+  return await peticion("/estadisticas/por-prioridad");
+};

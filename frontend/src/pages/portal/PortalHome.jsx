@@ -23,6 +23,8 @@ import {
   crearTicket,
   agregarComentarioTicket,
   cancelarTicket,
+  obtenerResumenTicketsActivos,
+  obtenerTicketsPorPrioridad,
 } from "../../services/ticketService";
 import EstadoChip from "../../components/EstadoChip";
 import { formatearFecha } from "../../utils/fechas";
@@ -171,6 +173,10 @@ export default function Inicio() {
   const [tickets, setTickets] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(false);
+  const [resumenActivos, setResumenActivos] = useState(null);
+  const [ticketsPorPrioridad, setTicketsPorPrioridad] = useState([]);
+  const [cargandoEstadisticas, setCargandoEstadisticas] = useState(true);
+  const [errorEstadisticas, setErrorEstadisticas] = useState(false);
 
   // Vistas internas: inicio | crear | detalle
   const [vista, setVista] = useState("inicio");
@@ -200,7 +206,34 @@ export default function Inicio() {
 
   useEffect(() => {
     cargarTickets();
+    cargarEstadisticas();
   }, []);
+
+  const cargarEstadisticas = async () => {
+  try {
+    setCargandoEstadisticas(true);
+    setErrorEstadisticas(false);
+
+    const [resumen, prioridades] = await Promise.all([
+      obtenerResumenTicketsActivos(),
+      obtenerTicketsPorPrioridad(),
+    ]);
+
+    setResumenActivos(
+      Array.isArray(resumen) ? (resumen[0] ?? {}) : {}
+    );
+
+    setTicketsPorPrioridad(
+      Array.isArray(prioridades) ? prioridades : []
+    );
+
+  } catch (error) {
+    console.error("Error cargando estadísticas:", error);
+    setErrorEstadisticas(true);
+  } finally {
+    setCargandoEstadisticas(false);
+  }
+};
 
   // ---------------------------------------------------------------------------
   // RESUMEN
@@ -291,8 +324,8 @@ export default function Inicio() {
             primerNombre={primerNombre}
             tickets={ticketsFiltrados}
             totalTickets={tickets.length}
-            activos={activos.length}
-            esperandoRespuesta={esperandoRespuesta.length}
+            activos={resumenActivos?.total_activos ?? activos.length}
+esperandoRespuesta={resumenActivos?.en_espera ?? esperandoRespuesta.length}
             resueltos={resueltos.length}
             cargando={cargando}
             errorCarga={errorCarga}
