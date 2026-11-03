@@ -1,5 +1,7 @@
 import express from 'express';
 import { iniciarSesion } from '../controllers/authController.js'; 
+import { verificarToken } from '../middleware/authMiddleware.js';
+import { verificarRol } from '../middleware/roleMiddleware.js';
 
 const router = express.Router();
 
@@ -11,5 +13,32 @@ const router = express.Router();
 // @route   POST /api/auth/login
 // @desc    Inicio de sesión del usuario // @access  Public
 router.post('/login', iniciarSesion);
+
+// Ruta de prueba: verificar que el usuario tenga un token válido
+router.get('/perfil', verificarToken, (req, res) => {
+  return res.status(200).json({
+    ok: true,
+    mensaje: 'Acceso autorizado.',
+    usuario: {
+      id: req.usuario._id,
+      nombre: req.usuario.primer_nombre,
+      correo: req.usuario.correo_electronico,
+      roles: req.usuario.roles
+    }
+  });
+});
+
+// Ruta de prueba: verificar que el usuario sea administrador
+router.get(
+  '/admin-test',
+  verificarToken,
+  verificarRol('Administrador'),
+  (req, res) => {
+    return res.status(200).json({
+      ok: true,
+      mensaje: 'Acceso permitido para administradores.'
+    });
+  }
+);
 
 export default router;
