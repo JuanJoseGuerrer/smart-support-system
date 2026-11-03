@@ -1,22 +1,27 @@
-// Lista ÚNICA de estados de un ticket (propuesta: unifica los nombres del documento de requisitos).
-// El modelo Ticket del backend debe usar exactamente estos textos en su enum.
-export const ESTADOS = {
-  PENDIENTE: "Pendiente",
-  EN_PROCESO: "En Proceso",
-  EN_ESPERA_CLIENTE: "En Espera del Cliente",
-  RESUELTO: "Resuelto",
-  CERRADO: "Cerrado",
-  CERRADO_INACTIVIDAD: "Cerrado por Inactividad",
-  CANCELADO: "Cancelado por el Cliente",
-  REABIERTO: "Reabierto - En Proceso",
-};
-
-// "En curso" = alguien todavía está trabajando en el ticket o esperando respuesta.
-const EN_CURSO = [
-  ESTADOS.PENDIENTE,
-  ESTADOS.EN_PROCESO,
-  ESTADOS.EN_ESPERA_CLIENTE,
-  ESTADOS.REABIERTO,
+export const ESTADOS_ACTIVOS = [
+  "Pendiente",
+  "Reabierto",
+  "En Proceso",
+  "En Espera del Cliente",
 ];
 
-export const esEnCurso = (estado) => EN_CURSO.includes(estado);
+export const ESTADOS_FINALIZADOS = [
+  "Resuelto",
+  "Cerrado",
+  "Cerrado por Inactividad",
+  "Cancelado",
+];
+
+// Estados desde los que el cliente puede cancelar
+export const ESTADOS_CANCELABLES = ["Pendiente", "En Espera del Cliente"];
+
+export const CLASES_ESTADO = {
+  Pendiente: "border-blue-200 bg-blue-50 text-blue-700",
+  Reabierto: "border-blue-200 bg-blue-50 text-blue-700",
+  "En Proceso": "border-indigo-200 bg-indigo-50 text-indigo-700",
+  "En Espera del Cliente": "border-amber-200 bg-amber-50 text-amber-700",
+  Resuelto: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  Cerrado: "border-slate-200 bg-slate-100 text-slate-600",
+  "Cerrado por Inactividad": "border-slate-200 bg-slate-100 text-slate-600",
+  Cancelado: "border-red-200 bg-red-50 text-red-700",
+};

@@ -15,6 +15,7 @@ export default function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route path="portal" element={<PortalLayout />}>
+          <Route index element={<PortalHome />} />
           <Route path="home" element={<PortalHome/>}/>
           <Route path="tickets" element={<Tickets />} />
 

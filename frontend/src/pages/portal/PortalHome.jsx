@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -19,7 +18,12 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
-import { obtenerMisTickets } from "../../services/ticketService";
+import {
+  obtenerMisTickets,
+  crearTicket,
+  agregarComentarioTicket,
+  cancelarTicket,
+} from "../../services/ticketService";
 import EstadoChip from "../../components/EstadoChip";
 import { formatearFecha } from "../../utils/fechas";
 
@@ -37,7 +41,7 @@ const MODULOS = {
     ejemplo:
       "Ej: La pasarela Stripe arroja error 504 al procesar pagos en el carrito",
   },
-  Inventario: {
+  Inventarios: {
     funcionalidades: [
       "Control de existencias",
       "Bodegas",
@@ -56,7 +60,8 @@ const MODULOS = {
     ejemplo:
       "Ej: Incapacidad de autorizar Orden de Compra OC-2026-889 por fallo de servidor",
   },
-  Producción: {
+  Produccion: {
+    etiqueta: "Producción",
     funcionalidades: [
       "Gestión de lotes",
       "Recetas de materia prima",
@@ -84,7 +89,8 @@ const TIPOS_REPORTE = [
 const PRIORIDADES = ["Baja", "Media", "Alta", "Crítica"];
 
 const ESTADOS_ACTIVOS = [
-  "Abierto",
+  "Pendiente",
+  "Reabierto",
   "En Proceso",
   "En Espera del Cliente",
 ];
@@ -93,8 +99,17 @@ const ESTADOS_FINALIZADOS = [
   "Resuelto",
   "Cerrado",
   "Cerrado por Inactividad",
-  "Cancelado por el Cliente",
+  "Cancelado",
 ];
+
+const MOTIVOS_CANCELACION = [
+  "Problema resuelto por el usuario",
+  "Ticket creado por error",
+  "Ya no requiero asistencia",
+];
+
+// Estados desde los que el cliente puede cancelar (RF-27)
+const ESTADOS_CANCELABLES = ["Pendiente", "En Espera del Cliente"];
 
 const CLASES_PRIORIDAD = {
   Baja: "bg-slate-100 text-slate-600",
@@ -104,7 +119,8 @@ const CLASES_PRIORIDAD = {
 };
 
 const CLASES_ESTADO = {
-  Abierto: "border-blue-200 bg-blue-50 text-blue-700",
+  Pendiente: "border-blue-200 bg-blue-50 text-blue-700",
+  Reabierto: "border-blue-200 bg-blue-50 text-blue-700",
   "En Proceso": "border-indigo-200 bg-indigo-50 text-indigo-700",
   "En Espera del Cliente":
     "border-amber-200 bg-amber-50 text-amber-700",
@@ -112,8 +128,7 @@ const CLASES_ESTADO = {
   Cerrado: "border-slate-200 bg-slate-100 text-slate-600",
   "Cerrado por Inactividad":
     "border-slate-200 bg-slate-100 text-slate-600",
-  "Cancelado por el Cliente":
-    "border-red-200 bg-red-50 text-red-700",
+  Cancelado: "border-red-200 bg-red-50 text-red-700",
 };
 
 const fecha = (valor) => {
@@ -124,6 +139,8 @@ const fecha = (valor) => {
     return new Date(valor).toLocaleDateString("es-CO");
   }
 };
+
+const etiquetaModulo = (modulo) => MODULOS[modulo]?.etiqueta ?? modulo;
 
 const nombreEstado = (estado) => {
   if (!estado) return "Sin estado";
@@ -589,7 +606,7 @@ function FilaTicket({ ticket, onClick }) {
       <div className="min-w-0 flex-1">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs text-slate-500">
-            #{String(numero).slice(-8)}
+            {String(numero)}
           </span>
 
           <span
@@ -607,7 +624,7 @@ function FilaTicket({ ticket, onClick }) {
         </h3>
 
         <p className="mt-2 text-xs text-slate-500">
-          {ticket.modulo ?? "Sin módulo"} · {fecha(ticket.createdAt ?? ticket.fechaCreacion)}
+          {ticket.modulo ? etiquetaModulo(ticket.modulo) : "Sin módulo"} · {fecha(ticket.createdAt ?? ticket.fechaCreacion)}
         </p>
       </div>
 
@@ -682,9 +699,6 @@ function VistaCrearTicket({ volver, onCreado }) {
     setError("");
 
     try {
-      // Conexión con el servicio backend.
-      // Se implementará en ticketService.js.
-      const { crearTicket } = await import("../../services/ticketService");
 
       const nuevo = await crearTicket({
         asunto: formulario.asunto.trim(),
@@ -803,7 +817,7 @@ function VistaCrearTicket({ volver, onCreado }) {
                 >
                   <option value="">Seleccionar módulo</option>
                   {Object.keys(MODULOS).map((m) => (
-                    <option key={m} value={m}>{m}</option>
+                    <option key={m} value={m}>{MODULOS[m].etiqueta ?? m}</option>
                   ))}
                 </select>
               </Campo>
@@ -931,6 +945,10 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
 
+  const [motivoCancelacion, setMotivoCancelacion] = useState("");
+  const [cancelando, setCancelando] = useState(false);
+  const [errorCancelacion, setErrorCancelacion] = useState("");
+
   const id = ticket._id ?? ticket.id;
   const numero = ticket.numero ?? id;
   const estado = nombreEstado(ticket.estado);
@@ -938,10 +956,28 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
   // Normalizamos la conversación para la interfaz.
   const mensajes = ticket.comentarios ?? ticket.respuestas ?? [];
 
-  const puedeResponder =
-    esActivo(ticket.estado) &&
-    ticket.estado !== "Cerrado" &&
-    ticket.estado !== "Cancelado por el Cliente";
+  // esActivo() ya excluye Resuelto, Cerrado y Cancelado
+  const puedeResponder = esActivo(ticket.estado);
+
+  const puedeCancelar = ESTADOS_CANCELABLES.includes(ticket.estado);
+
+  const cancelar = async () => {
+    if (!motivoCancelacion || cancelando) return;
+    if (!window.confirm("¿Seguro que deseas cancelar esta solicitud?")) return;
+
+    setCancelando(true);
+    setErrorCancelacion("");
+
+    try {
+      const actualizado = await cancelarTicket(id, { motivo: motivoCancelacion });
+      onActualizar(actualizado);
+    } catch (err) {
+      console.error(err);
+      setErrorCancelacion(err?.message ?? "No fue posible cancelar la solicitud.");
+    } finally {
+      setCancelando(false);
+    }
+  };
 
   const enviarComentario = async (e) => {
     e.preventDefault();
@@ -951,10 +987,6 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
     setError("");
 
     try {
-      const { agregarComentarioTicket } = await import(
-        "../../services/ticketService"
-      );
-
       const actualizado = await agregarComentarioTicket(
         id,
         comentario.trim()
@@ -990,7 +1022,7 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
           <div className="border-b border-slate-200 px-6 py-5">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs text-slate-500">
-                #{String(numero).slice(-8)}
+                {String(numero)}
               </span>
 
               <EstadoChip estado={ticket.estado} />
@@ -1001,7 +1033,7 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
             </h1>
 
             <p className="mt-2 text-sm text-slate-500">
-              {ticket.modulo} · {ticket.funcionalidad}
+              {etiquetaModulo(ticket.modulo)} · {ticket.funcionalidad}
             </p>
           </div>
 
@@ -1084,12 +1116,16 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
 
               <textarea
                 rows={4}
-                maxLength={2000}
+                maxLength={1000}
                 value={comentario}
                 onChange={(e) => setComentario(e.target.value)}
                 placeholder="Escribe aquí información adicional para el equipo de soporte..."
                 className="w-full border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-blue-500"
               />
+
+              <p className="mt-1 text-right text-xs text-slate-400">
+                {comentario.trim().length} / 1000 · mínimo 10 caracteres
+              </p>
 
               {error && (
                 <p className="mt-2 text-sm text-red-600">{error}</p>
@@ -1097,7 +1133,7 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
 
               <div className="mt-3 flex justify-end">
                 <button
-                  disabled={!comentario.trim() || enviando}
+                  disabled={comentario.trim().length < 10 || enviando}
                   className="inline-flex items-center gap-2 bg-[#002552] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#00366F] disabled:opacity-50"
                 >
                   <Send size={15} />
@@ -1138,7 +1174,7 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
               </DatoTicket>
 
               <DatoTicket label="Módulo">
-                {ticket.modulo ?? "—"}
+                {ticket.modulo ? etiquetaModulo(ticket.modulo) : "—"}
               </DatoTicket>
 
               <DatoTicket label="Funcionalidad">
@@ -1164,6 +1200,42 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
               ella para consultar sus respuestas y estado actual.
             </p>
           </div>
+
+          {puedeCancelar && (
+            <div className="border border-slate-200 bg-white px-5 py-5">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Cancelar solicitud
+              </h3>
+              <p className="mt-2 text-xs leading-5 text-slate-500">
+                Si resolviste el problema o la creaste por error, puedes
+                cancelarla.
+              </p>
+
+              <select
+                value={motivoCancelacion}
+                onChange={(e) => setMotivoCancelacion(e.target.value)}
+                className="mt-3 h-10 w-full border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+              >
+                <option value="">Selecciona un motivo</option>
+                {MOTIVOS_CANCELACION.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+
+              {errorCancelacion && (
+                <p className="mt-2 text-sm text-red-600">{errorCancelacion}</p>
+              )}
+
+              <button
+                type="button"
+                onClick={cancelar}
+                disabled={!motivoCancelacion || cancelando}
+                className="mt-3 w-full border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+              >
+                {cancelando ? "Cancelando..." : "Cancelar solicitud"}
+              </button>
+            </div>
+          )}
         </aside>
       </div>
     </div>

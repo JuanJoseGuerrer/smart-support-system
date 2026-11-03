@@ -6,7 +6,7 @@ import {
 export const SIDEBAR_ITEMS = [
   {
     label: "Inicio",
-    path: "/portal",
+    path: "/portal/home",
     icon: House,
     roles: ["Cliente", "Agente de Soporte", "Auditor", "Administrador"],
     end: true,
@@ -17,6 +17,7 @@ export const SIDEBAR_ITEMS = [
     icon: Ticket,
     roles: ["Cliente"],
   },
+
 ];
 
 export const ROLES = {

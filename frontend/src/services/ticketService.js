@@ -1,132 +1,108 @@
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
+const BASE_URL = `${API_URL.replace(/\/$/, "")}/tickets`;
 
-// Mientras desarrollas puedes activar o desactivar los datos de prueba.
-const USE_MOCK = false;
-
-const TICKETS_PRUEBA = [];
-
-// Convierte los estados de MongoDB a los que utiliza la interfaz.
-const ESTADOS_UI = {
-  abierto: "Pendiente",
-  pendiente: "Pendiente",
-  en_proceso: "En Proceso",
-  reabierto: "Reabierto",
-  en_espera_cliente: "En Espera del Cliente",
-  resuelto: "Resuelto",
-  cerrado: "Cerrado",
-  cancelado: "Cancelado",
-  cerrado_por_inactividad: "Cerrado por Inactividad",
-};
-
-function normalizarTicket(ticket) {
-  if (!ticket) return null;
-
-  const campos = ticket.campos_especificos ?? {};
+// Adapta los nombres de MongoDB a los que utiliza PortalHome.
+const adaptarTicket = (t) => {
+  if (!t) return null;
 
   return {
-    id: ticket._id ?? ticket.id,
-    _id: ticket._id ?? ticket.id,
+    ...t,
+    id: t._id,
+    numero: t.numero_ticket,
+    modulo: t.modulo_afectado,
+    funcionalidad: t.campos_especificos?.funcionalidad,
+    tipoReporte: t.tipo_reporte,
+    createdAt: t.fecha_creacion,
+    agenteNombre: t.agente_nombre,
 
-    numero: ticket.numero_ticket ?? ticket.numero,
-    asunto: ticket.asunto,
-    descripcion: ticket.descripcion,
-
-    modulo: ticket.modulo_afectado ?? ticket.modulo,
-    funcionalidad: campos.funcionalidad ?? ticket.funcionalidad,
-
-    prioridad: ticket.prioridad,
-    estado:
-      ESTADOS_UI[String(ticket.estado ?? "").toLowerCase()] ??
-      ticket.estado,
-
-    tipoReporte: ticket.tipo_reporte ?? ticket.tipoReporte,
-
-    createdAt: ticket.fecha_creacion ?? ticket.createdAt,
-    updatedAt: ticket.fecha_actualizacion ?? ticket.updatedAt,
-
-    clienteId: ticket.cliente_id,
-    agenteId: ticket.agente_id,
-
-    agenteNombre: ticket.agente_nombre,
-
-    camposEspecificos: campos,
-
-    comentarios: ticket.comentarios ?? [],
-    historial: ticket.historial ?? [],
-    calificado: ticket.calificado ?? false,
+    comentarios: (t.comentarios ?? []).map((c) => ({
+      _id: c._id,
+      autorNombre: c.autor_nombre,
+      autorRol: c.autor_rol,
+      contenido: c.contenido,
+      createdAt: c.fecha,
+    })),
   };
-}
+};
 
+// Función general para realizar peticiones HTTP.
 async function peticion(url, opciones = {}) {
   const token = localStorage.getItem("token");
 
-  const respuesta = await fetch(`${API_URL}${url}`, {
-    ...opciones,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...opciones.headers,
-    },
-  });
+  let respuesta;
+
+  try {
+    respuesta = await fetch(`${BASE_URL}${url}`, {
+      ...opciones,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...opciones.headers,
+      },
+    });
+  } catch (error) {
+    console.error("Error de conexión:", error);
+    throw new Error("Error de conexión con el servidor.");
+  }
 
   const data = await respuesta.json().catch(() => ({}));
 
   if (!respuesta.ok) {
+    if (respuesta.status === 401) {
+      window.dispatchEvent(new Event("sesion-expirada"));
+    }
+
     throw new Error(
-      data.mensaje ?? data.message ?? "Ocurrió un error en el servidor."
+      data.message ??
+      data.mensaje ??
+      `Error ${respuesta.status} en la petición.`
     );
   }
 
   return data;
 }
 
-// Obtener tickets del usuario autenticado.
-export async function obtenerMisTickets() {
-  if (USE_MOCK) {
-    return TICKETS_PRUEBA.map(normalizarTicket);
-  }
+// GET /api/tickets/mis-tickets
+export const obtenerMisTickets = async () => {
+  const data = await peticion("/mis-tickets");
 
-  const data = await peticion("/tickets");
+  return data.map(adaptarTicket);
+};
 
-  return (data.tickets ?? []).map(normalizarTicket);
-}
+// GET /api/tickets/:id
+export const obtenerTicket = async (id) => {
+  const data = await peticion(`/${id}`);
 
-// Crear ticket.
-export async function crearTicket(datos) {
-  const payload = {
-    asunto: datos.asunto,
-    tipo_reporte: datos.tipoReporte,
-    prioridad: datos.prioridad,
-    modulo_afectado: datos.modulo,
-    descripcion: datos.descripcion,
+  return adaptarTicket(data);
+};
 
-    campos_especificos: {
-      funcionalidad: datos.funcionalidad,
-    },
-  };
-
-  const data = await peticion("/tickets", {
+// POST /api/tickets
+export const crearTicket = async (datos) => {
+  const data = await peticion("/", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: JSON.stringify(datos),
   });
 
-  return normalizarTicket(data.ticket);
-}
+  return adaptarTicket(data);
+};
 
-// Consultar un ticket específico.
-export async function obtenerTicketPorId(id) {
-  const data = await peticion(`/tickets/${id}`);
-
-  return normalizarTicket(data.ticket);
-}
-
-// Agregar comentario.
-export async function agregarComentarioTicket(id, contenido) {
-  const data = await peticion(`/tickets/${id}/comentarios`, {
+// POST /api/tickets/:id/comentarios
+export const agregarComentarioTicket = async (id, contenido) => {
+  const data = await peticion(`/${id}/comentarios`, {
     method: "POST",
     body: JSON.stringify({ contenido }),
   });
 
-  return normalizarTicket(data.ticket);
-}
+  return adaptarTicket(data);
+};
+
+// PATCH /api/tickets/:id/cancelar
+export const cancelarTicket = async (id, { motivo }) => {
+  const data = await peticion(`/${id}/cancelar`, {
+    method: "PATCH",
+    body: JSON.stringify({ motivo }),
+  });
+
+  return adaptarTicket(data);
+};
