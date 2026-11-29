@@ -1,5 +1,10 @@
 import express from 'express';
-import { iniciarSesion } from '../controllers/authController.js'; 
+import {
+  iniciarSesion,
+  registrarUsuario,
+  verificarCorreo,
+  reenviarVerificacion
+} from '../controllers/authController.js'; 
 import { verificarToken } from '../middleware/authMiddleware.js';
 import { verificarRol } from '../middleware/roleMiddleware.js';
 
@@ -13,6 +18,20 @@ const router = express.Router();
 // @route   POST /api/auth/login
 // @desc    Inicio de sesión del usuario // @access  Public
 router.post('/login', iniciarSesion);
+
+router.post(
+  '/register',
+  verificarToken,
+  verificarRol('Administrador'),
+  registrarUsuario
+);
+
+router.post(
+  '/reenviar-verificacion',
+  verificarToken,
+  verificarRol('Administrador'),
+  reenviarVerificacion
+);
 
 // Ruta de prueba: verificar que el usuario tenga un token válido
 router.get('/perfil', verificarToken, (req, res) => {
@@ -40,5 +59,7 @@ router.get(
     });
   }
 );
+
+router.get('/verificar-correo/:token', verificarCorreo);
 
 export default router;

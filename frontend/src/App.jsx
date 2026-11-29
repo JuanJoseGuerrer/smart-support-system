@@ -5,6 +5,7 @@ import { Routes, Route } from "react-router";
 import ProtectedRoute from './routes/ProtectedRoute'
 import Tickets from "./pages/portal/Tickets"
 import PortalHome from "./pages/portal/PortalHome";
+import VerificarCorreo from "./pages/VerificarCorreo";
 
 
 export default function App() {
@@ -12,6 +13,10 @@ export default function App() {
     <Routes>
       <Route index element={<Home />} />
       <Route path="login" element={<Login />} />
+      <Route
+        path="verificar-correo/:token"
+        element={<VerificarCorreo />}
+      />
 
       <Route element={<ProtectedRoute />}>
         <Route path="portal" element={<PortalLayout />}>

@@ -87,8 +87,8 @@ const UsuarioSchema = new mongoose.Schema({
   }],
   estado: {
     type: String,
-    enum: ['activo', 'inactivo', 'suspendido'],
-    default: 'activo'
+    enum: ["pendiente", "activo", "inactivo", "suspendido"],
+    default: "pendiente"
   },
   ultimo_acceso: {
   type: Date,
@@ -97,6 +97,15 @@ const UsuarioSchema = new mongoose.Schema({
   // Subdocumento opcional: solo poblado si el usuario incluye el rol 'Cliente'
   cliente_info: {
     type: ClienteInfoSchema,
+    default: null
+  },
+  tokenVerificacion: {
+    type: String,
+    default: null
+  },
+
+  tokenVerificacionExpira: {
+    type: Date,
     default: null
   }
 }, {
