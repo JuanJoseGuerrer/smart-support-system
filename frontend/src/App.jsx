@@ -8,6 +8,7 @@ import PortalHome from "./pages/portal/PortalHome";
 import VerificarCorreo from "./pages/VerificarCorreo";
 
 
+
 export default function App() {
   return (
     <Routes>
@@ -23,6 +24,7 @@ export default function App() {
           <Route index element={<PortalHome />} />
           <Route path="home" element={<PortalHome/>}/>
           <Route path="tickets" element={<Tickets />} />
+
 
         </Route>
     </Route>

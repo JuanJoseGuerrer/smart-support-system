@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import {
   ArrowLeft,
   ArrowRight,
@@ -169,6 +170,8 @@ const esFinalizado = (estado) =>
 
 export default function Inicio() {
   const { usuario } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const [tickets, setTickets] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -296,6 +299,22 @@ export default function Inicio() {
     setTicketSeleccionado(ticket);
     setVista("detalle");
   };
+
+  useEffect(() => {
+    const ticketId = location.state?.ticketId;
+
+    if (!ticketId || cargando) return;
+
+    const encontrado = tickets.find(
+      (t) => String(t._id ?? t.id) === String(ticketId)
+    );
+
+    if (encontrado) {
+      setTicketSeleccionado(encontrado);
+      setVista("detalle");
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate, tickets, cargando]);
 
   const ticketActualizado = (ticketActualizado) => {
     setTickets((actuales) =>
