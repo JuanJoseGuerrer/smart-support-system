@@ -1,7 +1,7 @@
+import { SIDEBAR_ITEMS, tieneRol } from "../../config/sidebarMenu";
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router";
 import { LogOut } from "lucide-react";
-import { SIDEBAR_ITEMS } from "../../config/sidebarMenu";
 
 const noop = () => {};
 
@@ -14,11 +14,9 @@ export default function Sidebar({
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  // Acepta un rol o varios (para empleados con más de un rol en el futuro)
-  const roles = Array.isArray(userRole) ? userRole : [userRole];
+  const roles = Array.isArray(userRole) ? userRole : [userRole].filter(Boolean);
   const visibleItems = SIDEBAR_ITEMS.filter((item) =>
-    item.roles.some((role) => roles.includes(role))
-  
+    tieneRol(roles, item.roles)
   );
 
   console.log("userRole recibido:", userRole);

@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Headset, Eye, EyeOff, ArrowRight, AlertCircle, Loader2 } from "lucide-react";
 import { login } from "../services/auth";
-import { useNavigate, useLocation } from "react-router";
+import { useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext";
-
-
+import { obtenerRutaPorRol } from "../config/sidebarMenu";
 
 const inputBase =
   "w-full rounded-xl border bg-white px-4 py-3 text-navy placeholder:text-slate-400 outline-none transition " +
@@ -35,7 +34,6 @@ function FieldError({ id, message }) {
   );
 }
 
-// Validación simplificada solo para correo electrónico
 function validar({ correo_electronico, contrasena }) {
   const errores = {};
   const correo = correo_electronico.trim();
@@ -53,7 +51,6 @@ function validar({ correo_electronico, contrasena }) {
 export default function Login({ onSuccess }) {
   const { iniciarSesion } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [form, setForm] = useState({ correo_electronico: "", contrasena: "" });
   const [errores, setErrores] = useState({});
   const [errorServidor, setErrorServidor] = useState("");
@@ -83,8 +80,9 @@ export default function Login({ onSuccess }) {
 
       iniciarSesion(data);
       onSuccess?.(data);
-      navigate(location.state?.from?.pathname ?? "/portal", { replace: true });
-    
+
+      const destino = obtenerRutaPorRol(data?.usuario?.roles ?? []);
+      navigate(destino, { replace: true });
     } catch (err) {
       setErrorServidor(err.message);
     } finally {
