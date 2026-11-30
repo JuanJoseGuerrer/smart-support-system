@@ -22,8 +22,8 @@ import {
   crearTicket,
   agregarComentarioTicket,
   cancelarTicket,
-  obtenerResumenTicketsActivos,
-  obtenerTicketsPorPrioridad,
+  reabrirTicket,
+  cerrarTicketCliente,
 } from "../../services/ticketService";
 import {
   ESTADOS_TICKET,
@@ -84,15 +84,11 @@ const MODULOS = {
       "Manejo de efectivo",
       "Turnos de cajeros",
     ],
-    ejemplo:
-      "Ej: Error al cerrar caja del turno de la tarde",
+    ejemplo: "Ej: Error al cerrar caja del turno de la tarde",
   },
 };
 
-const TIPOS_REPORTE = [
-  "Incidente Técnico",
-  "Sugerencia de Mejora",
-];
+const TIPOS_REPORTE = ["Incidente Técnico", "Sugerencia de Mejora"];
 
 const PRIORIDADES = ["Baja", "Media", "Alta", "Crítica"];
 
@@ -120,11 +116,6 @@ const fecha = (valor) => {
 
 const etiquetaModulo = (modulo) => MODULOS[modulo]?.etiqueta ?? modulo;
 
-const nombreEstado = (estado) => {
-  if (!estado) return "Pendiente";
-  return normalizarEstadoTicket(estado);
-};
-
 const iniciales = (nombre = "Usuario") =>
   nombre
     .split(" ")
@@ -149,10 +140,6 @@ export default function Inicio() {
   const [tickets, setTickets] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState(false);
-  const [resumenActivos, setResumenActivos] = useState(null);
-  const [ticketsPorPrioridad, setTicketsPorPrioridad] = useState([]);
-  const [cargandoEstadisticas, setCargandoEstadisticas] = useState(true);
-  const [errorEstadisticas, setErrorEstadisticas] = useState(false);
 
   // Vistas internas: inicio | crear | detalle
   const [vista, setVista] = useState("inicio");
@@ -169,6 +156,7 @@ export default function Inicio() {
 
   const cargarTickets = async () => {
     try {
+      setCargando(true);
       setErrorCarga(false);
       const datos = await obtenerMisTickets();
       setTickets(Array.isArray(datos) ? datos : []);
@@ -182,71 +170,44 @@ export default function Inicio() {
 
   useEffect(() => {
     cargarTickets();
-    cargarEstadisticas();
   }, []);
 
-  const cargarEstadisticas = async () => {
-    try {
-      setCargandoEstadisticas(true);
-      setErrorEstadisticas(false);
+  // ---------------------------------------------------------------------------
+  // INDICADORES Y FILTRADO ACOPLADO A LOS 5 ESTADOS
+  // ---------------------------------------------------------------------------
 
-      const [resumen, prioridades] = await Promise.all([
-        obtenerResumenTicketsActivos(),
-        obtenerTicketsPorPrioridad(),
-      ]);
+  const resumenEstados = useMemo(() => {
+    let activos = 0;
+    let esperandoRespuesta = 0;
+    let resueltos = 0;
 
-      setResumenActivos(
-        Array.isArray(resumen) ? (resumen[0] ?? {}) : {}
-      );
-
-      setTicketsPorPrioridad(
-        Array.isArray(prioridades) ? prioridades : []
-      );
-    } catch (error) {
-      console.error("Error cargando estadísticas:", error);
-      setErrorEstadisticas(true);
-    } finally {
-      setCargandoEstadisticas(false);
+    for (const t of tickets) {
+      const estado = normalizarEstadoTicket(t.estado);
+      if (ESTADOS_ACTIVOS.includes(estado)) activos += 1;
+      if (estado === "En Espera del Cliente") esperandoRespuesta += 1;
+      if (estado === "Resuelto") resueltos += 1;
     }
-  };
 
-  // ---------------------------------------------------------------------------
-  // RESUMEN Y FILTRO ACOPLADO
-  // ---------------------------------------------------------------------------
-
-  const activos = useMemo(
-    () => tickets.filter((t) => esActivo(t.estado)),
-    [tickets]
-  );
-
-  const esperandoRespuesta = useMemo(
-    () =>
-      tickets.filter(
-        (t) => normalizarEstadoTicket(t.estado) === "En Espera del Cliente"
-      ),
-    [tickets]
-  );
-
-  const resueltos = useMemo(
-    () =>
-      tickets.filter(
-        (t) => normalizarEstadoTicket(t.estado) === "Resuelto"
-      ),
-    [tickets]
-  );
+    return { activos, esperandoRespuesta, resueltos };
+  }, [tickets]);
 
   const ticketsFiltrados = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
 
     return tickets
       .filter((t) => {
+        const estado = normalizarEstadoTicket(t.estado);
+        if (filtroEstado !== "Todos" && estado !== filtroEstado) {
+          return false;
+        }
+
         if (!termino) return true;
-        const texto = `${t.numero ?? t.id ?? ""} ${t.asunto ?? ""}`.toLowerCase();
+
+        const texto = `${t.numero ?? t.id ?? ""} ${t.asunto ?? ""} ${
+          etiquetaModulo(t.modulo) ?? ""
+        }`.toLowerCase();
+
         return texto.includes(termino);
-      })
-      .filter((t) => {
-        if (filtroEstado === "Todos") return true;
-        return normalizarEstadoTicket(t.estado) === filtroEstado;
       })
       .sort(
         (a, b) =>
@@ -290,17 +251,16 @@ export default function Inicio() {
     }
   }, [location.state, location.pathname, navigate, tickets, cargando]);
 
-  const ticketActualizado = (ticketActualizado) => {
+  const ticketActualizado = (actualizado) => {
     setTickets((actuales) =>
       actuales.map((t) =>
-        String(t._id ?? t.id) ===
-        String(ticketActualizado._id ?? ticketActualizado.id)
-          ? ticketActualizado
+        String(t._id ?? t.id) === String(actualizado._id ?? actualizado.id)
+          ? actualizado
           : t
       )
     );
 
-    setTicketSeleccionado(ticketActualizado);
+    setTicketSeleccionado(actualizado);
   };
 
   // ---------------------------------------------------------------------------
@@ -318,9 +278,9 @@ export default function Inicio() {
             primerNombre={primerNombre}
             tickets={ticketsFiltrados}
             totalTickets={tickets.length}
-            activos={activos.length}
-            esperandoRespuesta={esperandoRespuesta.length}
-            resueltos={resueltos.length}
+            activos={resumenEstados.activos}
+            esperandoRespuesta={resumenEstados.esperandoRespuesta}
+            resueltos={resumenEstados.resueltos}
             cargando={cargando}
             errorCarga={errorCarga}
             busqueda={busqueda}
@@ -376,6 +336,14 @@ function VistaInicio({
   abrirTicket,
   recargar,
 }) {
+  const hayFiltrosActivos =
+    busqueda.trim() !== "" || filtroEstado !== "Todos";
+
+  const limpiarFiltros = () => {
+    setBusqueda("");
+    setFiltroEstado("Todos");
+  };
+
   return (
     <>
       {/* Encabezado */}
@@ -433,24 +401,36 @@ function VistaInicio({
         <section className="min-w-0 border border-slate-200 bg-white">
           <div className="flex flex-col gap-4 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="font-semibold text-slate-900">
-                Mis solicitudes
-              </h2>
+              <h2 className="font-semibold text-slate-900">Mis solicitudes</h2>
               <p className="mt-1 text-sm text-slate-500">
-                {totalTickets} solicitudes registradas
+                {hayFiltrosActivos
+                  ? `Mostrando ${tickets.length} de ${totalTickets} solicitudes`
+                  : `${totalTickets} solicitudes registradas`}
               </p>
             </div>
 
-            <button
-              onClick={recargar}
-              title="Actualizar"
-              className="flex h-9 w-9 items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50"
-            >
-              <RefreshCw size={15} />
-            </button>
+            <div className="flex items-center gap-2">
+              {hayFiltrosActivos && (
+                <button
+                  type="button"
+                  onClick={limpiarFiltros}
+                  className="h-9 border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Limpiar filtros
+                </button>
+              )}
+
+              <button
+                onClick={recargar}
+                title="Actualizar"
+                className="flex h-9 w-9 items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50"
+              >
+                <RefreshCw size={15} />
+              </button>
+            </div>
           </div>
 
-          {/* Filtros */}
+          {/* Filtros acoplados */}
           <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 md:flex-row">
             <div className="relative flex-1">
               <Search
@@ -460,7 +440,7 @@ function VistaInicio({
               <input
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar por asunto o número..."
+                placeholder="Buscar por asunto, número o módulo..."
                 className="h-10 w-full border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-blue-500"
               />
             </div>
@@ -508,16 +488,24 @@ function VistaInicio({
               <p className="mx-auto mt-2 max-w-sm text-sm text-slate-500">
                 {totalTickets === 0
                   ? "Cuando registres una solicitud, aparecerá aquí para que puedas consultar su seguimiento."
-                  : "Prueba con otro término o filtro."}
+                  : "Ninguna solicitud coincide con los filtros seleccionados."}
               </p>
 
-              {totalTickets === 0 && (
+              {totalTickets === 0 ? (
                 <button
                   onClick={abrirCrear}
                   className="mt-5 inline-flex items-center gap-2 bg-[#002552] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#00366F]"
                 >
                   <Plus size={16} />
                   Crear primera solicitud
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={limpiarFiltros}
+                  className="mt-5 inline-flex items-center gap-2 border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Restablecer filtros
                 </button>
               )}
             </div>
@@ -620,7 +608,7 @@ function Indicador({ label, valor, icono, color }) {
 
 function FilaTicket({ ticket, onClick }) {
   const numero = ticket.numero ?? ticket._id ?? ticket.id;
-  const estado = nombreEstado(ticket.estado);
+  const estado = normalizarEstadoTicket(ticket.estado);
 
   return (
     <button
@@ -648,7 +636,8 @@ function FilaTicket({ ticket, onClick }) {
         </h3>
 
         <p className="mt-2 text-xs text-slate-500">
-          {ticket.modulo ? etiquetaModulo(ticket.modulo) : "Sin módulo"} · {fecha(ticket.createdAt ?? ticket.fechaCreacion)}
+          {ticket.modulo ? etiquetaModulo(ticket.modulo) : "Sin módulo"} ·{" "}
+          {fecha(ticket.createdAt ?? ticket.fechaCreacion)}
         </p>
       </div>
 
@@ -737,8 +726,8 @@ function VistaCrearTicket({ volver, onCreado }) {
       console.error(err);
       setError(
         err?.response?.data?.message ??
-        err?.message ??
-        "No fue posible registrar la solicitud."
+          err?.message ??
+          "No fue posible registrar la solicitud."
       );
     } finally {
       setEnviando(false);
@@ -825,7 +814,9 @@ function VistaCrearTicket({ volver, onCreado }) {
                   className="campo-formulario"
                 >
                   {PRIORIDADES.map((p) => (
-                    <option key={p} value={p}>{p}</option>
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
                   ))}
                 </select>
               </Campo>
@@ -839,7 +830,9 @@ function VistaCrearTicket({ volver, onCreado }) {
                 >
                   <option value="">Seleccionar módulo</option>
                   {Object.keys(MODULOS).map((m) => (
-                    <option key={m} value={m}>{MODULOS[m].etiqueta ?? m}</option>
+                    <option key={m} value={m}>
+                      {MODULOS[m].etiqueta ?? m}
+                    </option>
                   ))}
                 </select>
               </Campo>
@@ -862,7 +855,9 @@ function VistaCrearTicket({ volver, onCreado }) {
                     : "Primero selecciona un módulo"}
                 </option>
                 {moduloActual?.funcionalidades.map((f) => (
-                  <option key={f} value={f}>{f}</option>
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
                 ))}
               </select>
             </Campo>
@@ -933,15 +928,24 @@ function VistaCrearTicket({ volver, onCreado }) {
 
           <ul className="mt-4 space-y-4 text-xs leading-5 text-slate-500">
             <li className="flex gap-2">
-              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+              <CheckCircle2
+                size={15}
+                className="mt-0.5 shrink-0 text-emerald-600"
+              />
               Describe el problema de forma concreta.
             </li>
             <li className="flex gap-2">
-              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+              <CheckCircle2
+                size={15}
+                className="mt-0.5 shrink-0 text-emerald-600"
+              />
               Selecciona el módulo y la funcionalidad correctos.
             </li>
             <li className="flex gap-2">
-              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+              <CheckCircle2
+                size={15}
+                className="mt-0.5 shrink-0 text-emerald-600"
+              />
               Indica la prioridad según el impacto del problema.
             </li>
           </ul>
@@ -971,16 +975,67 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
   const [cancelando, setCancelando] = useState(false);
   const [errorCancelacion, setErrorCancelacion] = useState("");
 
+  const [motivoReapertura, setMotivoReapertura] = useState("");
+  const [reabriendo, setReabriendo] = useState(false);
+  const [errorReapertura, setErrorReapertura] = useState("");
+
+  const [cerrando, setCerrando] = useState(false);
+
+  const confirmarCierre = async () => {
+    if (cerrando) return;
+    if (!window.confirm("¿Confirmas que el problema quedó resuelto y deseas cerrar el ticket definitivamente?")) {
+      return;
+    }
+
+    setCerrando(true);
+    setErrorReapertura("");
+
+    try {
+      const actualizado = await cerrarTicketCliente(id);
+      onActualizar(actualizado);
+    } catch (err) {
+      console.error(err);
+      setErrorReapertura(
+        err?.message ?? "No fue posible cerrar la solicitud."
+      );
+    } finally {
+      setCerrando(false);
+    }
+  };
+
   const id = ticket._id ?? ticket.id;
   const numero = ticket.numero ?? id;
+  const estado = normalizarEstadoTicket(ticket.estado);
 
-  // Normalizamos la conversación para la interfaz.
   const mensajes = ticket.comentarios ?? ticket.respuestas ?? [];
 
   const puedeResponder = esActivo(ticket.estado);
-  const puedeCancelar = ESTADOS_CANCELABLES.includes(
-    normalizarEstadoTicket(ticket.estado)
-  );
+  const puedeCancelar = ESTADOS_CANCELABLES.includes(estado);
+  const puedeReabrir = estado === "Resuelto";
+
+  const reabrir = async () => {
+    if (reabriendo) return;
+    if (motivoReapertura.trim() && motivoReapertura.trim().length < 10) {
+      setErrorReapertura("El motivo debe tener al menos 10 caracteres.");
+      return;
+    }
+
+    setReabriendo(true);
+    setErrorReapertura("");
+
+    try {
+      const actualizado = await reabrirTicket(id, motivoReapertura.trim());
+      onActualizar(actualizado);
+      setMotivoReapertura("");
+    } catch (err) {
+      console.error(err);
+      setErrorReapertura(
+        err?.message ?? "No fue posible reabrir la solicitud."
+      );
+    } finally {
+      setReabriendo(false);
+    }
+  };
 
   const cancelar = async () => {
     if (!motivoCancelacion || cancelando) return;
@@ -990,11 +1045,15 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
     setErrorCancelacion("");
 
     try {
-      const actualizado = await cancelarTicket(id, { motivo: motivoCancelacion });
+      const actualizado = await cancelarTicket(id, {
+        motivo: motivoCancelacion,
+      });
       onActualizar(actualizado);
     } catch (err) {
       console.error(err);
-      setErrorCancelacion(err?.message ?? "No fue posible cancelar la solicitud.");
+      setErrorCancelacion(
+        err?.message ?? "No fue posible cancelar la solicitud."
+      );
     } finally {
       setCancelando(false);
     }
@@ -1019,7 +1078,7 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
       console.error(err);
       setError(
         err?.response?.data?.message ??
-        "No fue posible enviar el comentario."
+          "No fue posible enviar el comentario."
       );
     } finally {
       setEnviando(false);
@@ -1147,9 +1206,7 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
                 {comentario.trim().length} / 1000 · mínimo 10 caracteres
               </p>
 
-              {error && (
-                <p className="mt-2 text-sm text-red-600">{error}</p>
-              )}
+              {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
 
               <div className="mt-3 flex justify-end">
                 <button
@@ -1238,7 +1295,9 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
               >
                 <option value="">Selecciona un motivo</option>
                 {MOTIVOS_CANCELACION.map((m) => (
-                  <option key={m} value={m}>{m}</option>
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
                 ))}
               </select>
 
@@ -1254,6 +1313,51 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
               >
                 {cancelando ? "Cancelando..." : "Cancelar solicitud"}
               </button>
+            </div>
+          )}
+
+{puedeReabrir && (
+            <div className="border border-slate-200 bg-white px-5 py-5">
+              <h3 className="text-sm font-semibold text-slate-900">
+                ¿Se solucionó tu problema?
+              </h3>
+              <p className="mt-2 text-xs leading-5 text-slate-500">
+                Confirma la solución para cerrar el ticket definitivamente o
+                reábrelo si el inconveniente continúa.
+              </p>
+
+              <button
+                type="button"
+                onClick={confirmarCierre}
+                disabled={cerrando || reabriendo}
+                className="mt-3 w-full bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+              >
+                {cerrando ? "Cerrando..." : "Confirmar y cerrar ticket"}
+              </button>
+
+              <div className="mt-4 border-t border-slate-100 pt-4">
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  value={motivoReapertura}
+                  onChange={(e) => setMotivoReapertura(e.target.value)}
+                  placeholder="Motivo de reapertura opcional (mínimo 10 caracteres si escribes uno)..."
+                  className="w-full border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500"
+                />
+
+                {errorReapertura && (
+                  <p className="mt-2 text-xs text-red-600">{errorReapertura}</p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={reabrir}
+                  disabled={reabriendo || cerrando}
+                  className="mt-3 w-full border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                >
+                  {reabriendo ? "Reabriendo..." : "Reabrir solicitud"}
+                </button>
+              </div>
             </div>
           )}
         </aside>
@@ -1287,9 +1391,7 @@ function Contador({ valor, max, minimo }) {
   return (
     <p className="mt-1 text-right text-xs text-slate-400">
       {valor}
-      {minimo ? ` / ${minimo} mínimo` : ""}
-      {" "}
-      {minimo ? "" : `/ ${max}`}
+      {minimo ? ` / ${minimo} mínimo` : ""} {minimo ? "" : `/ ${max}`}
       {minimo && ` · máximo ${max}`}
     </p>
   );
