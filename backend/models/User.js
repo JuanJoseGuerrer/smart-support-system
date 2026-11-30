@@ -13,6 +13,11 @@ const ClienteInfoSchema = new mongoose.Schema({
       enum: ['Al Día', 'Pendiente', 'Mora', 'Cancelado'],
       default: 'Al Día'
     },
+    estado: {
+      type: String,
+      enum: ['Activa', 'Suspendida'],
+      default: 'Activa'
+    },
     fecha_vencimiento: {
       type: Date
     }

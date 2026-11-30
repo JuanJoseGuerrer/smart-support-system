@@ -6,6 +6,7 @@ import ProtectedRoute from './routes/ProtectedRoute'
 import Tickets from "./pages/portal/Tickets"
 import PortalHome from "./pages/portal/PortalHome";
 import VerificarCorreo from "./pages/VerificarCorreo";
+import MiSuscripcion from "./pages/portal/MiSuscripcion";
 
 
 export default function App() {
@@ -24,8 +25,11 @@ export default function App() {
           <Route path="home" element={<PortalHome/>}/>
           <Route path="tickets" element={<Tickets />} />
 
+          <Route element={<ProtectedRoute rolesPermitidos={["Cliente"]} />}>
+            <Route path="suscripcion" element={<MiSuscripcion />} />
+          </Route>
         </Route>
-    </Route>
+      </Route>
     </Routes>
   );
 }

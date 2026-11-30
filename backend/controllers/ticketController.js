@@ -1,6 +1,7 @@
     import mongoose from 'mongoose';
     import Ticket from '../models/Ticket.js';
     import Counter from '../models/Counter.js';
+    import { evaluarPermisoTicket } from '../config/planes.js';
 
     const ESTADOS_ACTIVOS = ["Pendiente", "Reabierto", "En Proceso", "En Espera del Cliente"];
     const ESTADOS_CANCELABLES = ["Pendiente", "En Espera del Cliente"];
@@ -65,6 +66,11 @@
     export const crearTicket = async (req, res) => {
     try {
         const { asunto, tipoReporte, prioridad, modulo, funcionalidad, descripcion } = req.body;
+
+        const permiso = evaluarPermisoTicket(req.usuario.cliente_info, modulo);
+            if (!permiso.ok) {
+            return res.status(403).json({ message: permiso.mensaje, codigo: permiso.codigo });
+        }
 
         const ticket = await Ticket.create({
         numero_ticket: await siguienteNumero(),

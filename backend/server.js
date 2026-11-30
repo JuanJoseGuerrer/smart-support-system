@@ -4,6 +4,7 @@ import 'dotenv/config';
 import { connectDB } from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import ticketRoutes from './routes/ticketRoutes.js';
+import suscripcionRoutes from './routes/suscripcionRoutes.js';
 
 const app = express();
 
@@ -17,6 +18,7 @@ app.use(express.json());
 // Rutas principales
 app.use('/api/auth', authRoutes);
 app.use('/api/tickets', ticketRoutes);
+app.use('/api/suscripcion', suscripcionRoutes);
 
 
 const PORT = process.env.PORT || 5000;

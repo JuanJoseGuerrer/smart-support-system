@@ -110,7 +110,7 @@ export const obtenerTicketsRecientes = async (req, res) => {
       },
       {
         $sort: {
-          fecha_creacion: -1
+          fecha_creacion: 1
         }
       },
       {

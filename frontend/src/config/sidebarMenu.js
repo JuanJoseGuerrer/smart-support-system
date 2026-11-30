@@ -1,6 +1,7 @@
 import {
   House,
-  Ticket
+  Ticket,
+  CreditCard
 } from "lucide-react";
 
 export const SIDEBAR_ITEMS = [
@@ -17,7 +18,12 @@ export const SIDEBAR_ITEMS = [
     icon: Ticket,
     roles: ["Cliente"],
   },
-
+  {
+    label: "Mi suscripción",
+    path: "/portal/suscripcion",
+    icon: CreditCard,
+    roles: ["Cliente"],
+},
 ];
 
 export const ROLES = {
