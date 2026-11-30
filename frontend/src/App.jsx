@@ -25,10 +25,10 @@ export default function App() {
           <Route path="home" element={<PortalHome/>}/>
           <Route path="tickets" element={<Tickets />} />
 
+          <Route element={<ProtectedRoute rolesPermitidos={["Cliente"]} />}>
+            <Route path="suscripcion" element={<MiSuscripcion />} />
+          </Route>
         </Route>
-      </Route>
-      <Route element={<ProtectedRoute rolesPermitidos={["Cliente"]} />}>
-        <Route path="suscripcion" element={<MiSuscripcion />} />
       </Route>
     </Routes>
   );
