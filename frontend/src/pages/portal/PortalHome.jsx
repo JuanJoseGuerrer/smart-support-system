@@ -14,6 +14,7 @@ import {
   ChevronRight,
   CircleHelp,
   Inbox,
+  Star,
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
@@ -972,6 +973,7 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
   const [error, setError] = useState("");
 
   const [motivoCancelacion, setMotivoCancelacion] = useState("");
+  const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [errorCancelacion, setErrorCancelacion] = useState("");
 
@@ -979,29 +981,13 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
   const [reabriendo, setReabriendo] = useState(false);
   const [errorReapertura, setErrorReapertura] = useState("");
 
+  // RF-15: valoración (1 a 5 estrellas) y comentario opcional al cerrar
+  const [calificacion, setCalificacion] = useState(0);
+  const [hoverCalificacion, setHoverCalificacion] = useState(0);
+  const [comentarioValoracion, setComentarioValoracion] = useState("");
+  const [confirmandoCierre, setConfirmandoCierre] = useState(false);
   const [cerrando, setCerrando] = useState(false);
-
-  const confirmarCierre = async () => {
-    if (cerrando) return;
-    if (!window.confirm("¿Confirmas que el problema quedó resuelto y deseas cerrar el ticket definitivamente?")) {
-      return;
-    }
-
-    setCerrando(true);
-    setErrorReapertura("");
-
-    try {
-      const actualizado = await cerrarTicketCliente(id);
-      onActualizar(actualizado);
-    } catch (err) {
-      console.error(err);
-      setErrorReapertura(
-        err?.message ?? "No fue posible cerrar la solicitud."
-      );
-    } finally {
-      setCerrando(false);
-    }
-  };
+  const [errorCierre, setErrorCierre] = useState("");
 
   const id = ticket._id ?? ticket.id;
   const numero = ticket.numero ?? id;
@@ -1012,6 +998,50 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
   const puedeResponder = esActivo(ticket.estado);
   const puedeCancelar = ESTADOS_CANCELABLES.includes(estado);
   const puedeReabrir = estado === "Resuelto";
+
+  const calificacionGuardada =
+    ticket.calificacion_servicio ?? ticket.calificacionServicio ?? null;
+  const comentarioGuardado =
+    ticket.comentario_calificacion ?? ticket.comentarioCalificacion ?? "";
+
+  const solicitarConfirmacionCierre = () => {
+    setErrorCierre("");
+    if (calificacion < 1 || calificacion > 5) {
+      setErrorCierre("Selecciona una puntuación de 1 a 5 estrellas.");
+      return;
+    }
+    setConfirmandoCierre(true);
+  };
+
+  const confirmarCierre = async () => {
+    if (cerrando) return;
+    if (calificacion < 1 || calificacion > 5) {
+      setErrorCierre("Selecciona una puntuación de 1 a 5 estrellas.");
+      setConfirmandoCierre(false);
+      return;
+    }
+
+    setCerrando(true);
+    setErrorCierre("");
+
+    try {
+      const actualizado = await cerrarTicketCliente(id, {
+        calificacion,
+        comentario: comentarioValoracion.trim(),
+      });
+      onActualizar(actualizado);
+      setConfirmandoCierre(false);
+      setCalificacion(0);
+      setComentarioValoracion("");
+    } catch (err) {
+      console.error(err);
+      setErrorCierre(
+        err?.message ?? "No fue posible cerrar la solicitud."
+      );
+    } finally {
+      setCerrando(false);
+    }
+  };
 
   const reabrir = async () => {
     if (reabriendo) return;
@@ -1039,7 +1069,6 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
 
   const cancelar = async () => {
     if (!motivoCancelacion || cancelando) return;
-    if (!window.confirm("¿Seguro que deseas cancelar esta solicitud?")) return;
 
     setCancelando(true);
     setErrorCancelacion("");
@@ -1049,6 +1078,7 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
         motivo: motivoCancelacion,
       });
       onActualizar(actualizado);
+      setConfirmandoCancelacion(false);
     } catch (err) {
       console.error(err);
       setErrorCancelacion(
@@ -1265,6 +1295,21 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
               <DatoTicket label="Agente asignado">
                 {ticket.agenteNombre ?? "Pendiente de asignación"}
               </DatoTicket>
+
+              {calificacionGuardada && (
+                <DatoTicket label="Valoración del servicio">
+                  <div>
+                    <p className="text-sm font-medium text-slate-900">
+                      {calificacionGuardada} de 5 estrellas
+                    </p>
+                    {comentarioGuardado && (
+                      <p className="mt-1 text-xs font-normal text-slate-500">
+                        {comentarioGuardado}
+                      </p>
+                    )}
+                  </div>
+                </DatoTicket>
+              )}
             </div>
           </div>
 
@@ -1290,7 +1335,11 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
 
               <select
                 value={motivoCancelacion}
-                onChange={(e) => setMotivoCancelacion(e.target.value)}
+                onChange={(e) => {
+                  setMotivoCancelacion(e.target.value);
+                  setConfirmandoCancelacion(false);
+                  setErrorCancelacion("");
+                }}
                 className="mt-3 h-10 w-full border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
               >
                 <option value="">Selecciona un motivo</option>
@@ -1302,47 +1351,180 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
               </select>
 
               {errorCancelacion && (
-                <p className="mt-2 text-sm text-red-600">{errorCancelacion}</p>
+                <p className="mt-2 text-xs text-red-600">{errorCancelacion}</p>
               )}
 
-              <button
-                type="button"
-                onClick={cancelar}
-                disabled={!motivoCancelacion || cancelando}
-                className="mt-3 w-full border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-              >
-                {cancelando ? "Cancelando..." : "Cancelar solicitud"}
-              </button>
+              {!confirmandoCancelacion ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmandoCancelacion(true)}
+                  disabled={!motivoCancelacion || cancelando}
+                  className="mt-3 w-full border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  Cancelar solicitud
+                </button>
+              ) : (
+                <div className="mt-3 border border-red-200 bg-red-50/70 p-3">
+                  <p className="text-xs font-medium text-red-900">
+                    ¿Confirmas la cancelación de esta solicitud?
+                  </p>
+                  <div className="mt-2.5 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={cancelar}
+                      disabled={cancelando}
+                      className="flex-1 bg-red-700 px-3 py-2 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                    >
+                      {cancelando ? "Cancelando..." : "Sí, cancelar"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmandoCancelacion(false)}
+                      disabled={cancelando}
+                      className="border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Volver
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-{puedeReabrir && (
-            <div className="border border-slate-200 bg-white px-5 py-5">
-              <h3 className="text-sm font-semibold text-slate-900">
-                ¿Se solucionó tu problema?
-              </h3>
-              <p className="mt-2 text-xs leading-5 text-slate-500">
-                Confirma la solución para cerrar el ticket definitivamente o
-                reábrelo si el inconveniente continúa.
-              </p>
+          {puedeReabrir && (
+            <div className="space-y-5">
+              {/* Valoración y cierre definitivo (RF-15) */}
+              <div className="border border-slate-200 bg-white px-5 py-5">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Valorar y cerrar ticket
+                </h3>
+                <p className="mt-1.5 text-xs leading-5 text-slate-500">
+                  Califica la atención recibida para confirmar la solución y
+                  cerrar la solicitud.
+                </p>
 
-              <button
-                type="button"
-                onClick={confirmarCierre}
-                disabled={cerrando || reabriendo}
-                className="mt-3 w-full bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
-              >
-                {cerrando ? "Cerrando..." : "Confirmar y cerrar ticket"}
-              </button>
+                <div className="mt-3">
+                  <p className="mb-1.5 text-xs font-medium text-slate-700">
+                    Puntuación (1 a 5) <span className="text-red-500">*</span>
+                  </p>
+                  <div
+                    className="flex items-center gap-1"
+                    role="group"
+                    aria-label="Calificación de 1 a 5 estrellas"
+                  >
+                    {[1, 2, 3, 4, 5].map((estrella) => {
+                      const activa =
+                        estrella <= (hoverCalificacion || calificacion);
+                      return (
+                        <button
+                          key={estrella}
+                          type="button"
+                          onClick={() => {
+                            setCalificacion(estrella);
+                            setErrorCierre("");
+                            setConfirmandoCierre(false);
+                          }}
+                          onMouseEnter={() => setHoverCalificacion(estrella)}
+                          onMouseLeave={() => setHoverCalificacion(0)}
+                          aria-label={`${estrella} estrellas`}
+                          className="p-1 transition hover:scale-105"
+                        >
+                          <Star
+                            size={20}
+                            className={
+                              activa
+                                ? "fill-amber-400 text-amber-500"
+                                : "text-slate-300"
+                            }
+                          />
+                        </button>
+                      );
+                    })}
+                    {calificacion > 0 && (
+                      <span className="ml-2 text-xs font-medium text-slate-600">
+                        {calificacion}/5
+                      </span>
+                    )}
+                  </div>
+                </div>
 
-              <div className="mt-4 border-t border-slate-100 pt-4">
+                <div className="mt-3">
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                    Comentario opcional
+                  </label>
+                  <textarea
+                    rows={3}
+                    maxLength={500}
+                    value={comentarioValoracion}
+                    onChange={(e) => {
+                      setComentarioValoracion(e.target.value);
+                      setConfirmandoCierre(false);
+                    }}
+                    placeholder="Comparte algún detalle sobre la atención recibida..."
+                    className="w-full border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                {errorCierre && (
+                  <p className="mt-2 text-xs font-medium text-red-600">
+                    {errorCierre}
+                  </p>
+                )}
+
+                {!confirmandoCierre ? (
+                  <button
+                    type="button"
+                    onClick={solicitarConfirmacionCierre}
+                    disabled={cerrando || reabriendo}
+                    className="mt-3 w-full bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    Enviar valoración y cerrar
+                  </button>
+                ) : (
+                  <div className="mt-3 border border-emerald-200 bg-emerald-50/70 p-3">
+                    <p className="text-xs font-medium text-emerald-950">
+                      Se registrará tu calificación de {calificacion}/5 y el
+                      ticket pasará a estado Cerrado.
+                    </p>
+                    <div className="mt-2.5 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={confirmarCierre}
+                        disabled={cerrando}
+                        className="flex-1 bg-emerald-700 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                      >
+                        {cerrando ? "Cerrando..." : "Confirmar cierre"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmandoCierre(false)}
+                        disabled={cerrando}
+                        className="border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Reapertura */}
+              <div className="border border-slate-200 bg-white px-5 py-5">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Reabrir solicitud
+                </h3>
+                <p className="mt-2 text-xs leading-5 text-slate-500">
+                  Si el problema persiste después de la respuesta de soporte,
+                  puedes reabrir el ticket.
+                </p>
+
                 <textarea
                   rows={3}
                   maxLength={1000}
                   value={motivoReapertura}
                   onChange={(e) => setMotivoReapertura(e.target.value)}
-                  placeholder="Motivo de reapertura opcional (mínimo 10 caracteres si escribes uno)..."
-                  className="w-full border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500"
+                  placeholder="Motivo opcional (mínimo 10 caracteres si escribes uno)..."
+                  className="mt-3 w-full border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-500"
                 />
 
                 {errorReapertura && (

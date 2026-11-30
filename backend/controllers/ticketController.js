@@ -253,31 +253,46 @@ export const cerrarTicketCliente = async (req, res) => {
   try {
     const ticket = await buscarTicketDelCliente(req);
     if (!ticket) {
-      return res.status(404).json({ message: 'Ticket no encontrado' });
+      return res.status(404).json({ message: "Ticket no encontrado" });
     }
 
-    if (ticket.estado !== 'Resuelto') {
+    if (ticket.estado !== "Resuelto") {
       return res.status(400).json({
-        message: 'Solo se pueden cerrar tickets que estén en estado Resuelto',
+        message: "Solo se pueden cerrar tickets que estén en estado Resuelto",
       });
     }
 
+    const puntuacion = Number(req.body?.calificacion);
+    if (!Number.isInteger(puntuacion) || puntuacion < 1 || puntuacion > 5) {
+      return res.status(400).json({
+        message: "Debes seleccionar una calificación de 1 a 5 estrellas",
+      });
+    }
+
+    const comentarioValoracion =
+      typeof req.body?.comentario === "string" ? req.body.comentario.trim() : "";
+
     const estadoAnterior = ticket.estado;
-    ticket.estado = 'Cerrado';
+    ticket.estado = "Cerrado";
+    ticket.calificacion_servicio = puntuacion;
+    ticket.comentario_calificacion = comentarioValoracion;
+
     await ticket.save();
 
     await registrarTrazabilidad({
       ticket,
       usuario: req.usuario,
-      accion: 'Cierre',
+      accion: "Cierre",
       estadoAnterior,
-      estadoNuevo: 'Cerrado',
-      detalle: 'Cierre confirmado por el cliente',
+      estadoNuevo: "Cerrado",
+      detalle: comentarioValoracion
+        ? `Calificación ${puntuacion}/5: ${comentarioValoracion}`
+        : `Calificación ${puntuacion}/5`,
     });
 
     return res.json(ticket);
   } catch (error) {
-    return responderError(res, error, 'No se pudo cerrar el ticket');
+    return responderError(res, error, "No se pudo cerrar el ticket");
   }
 };
 

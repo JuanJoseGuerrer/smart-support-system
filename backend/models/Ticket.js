@@ -1,4 +1,3 @@
-
 import mongoose from 'mongoose';
 
 export const ESTADOS = [
@@ -96,6 +95,20 @@ const ticketSchema = new mongoose.Schema(
     },
 
     motivo_cancelacion: { type: String },
+
+    calificacion_servicio: {
+      type: Number,
+      min: 1,
+      max: 5,
+      default: null,
+    },
+
+    comentario_calificacion: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
   },
   {
     timestamps: {

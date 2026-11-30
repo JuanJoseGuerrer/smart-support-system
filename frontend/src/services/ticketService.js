@@ -124,9 +124,10 @@ export const obtenerResumenTicketsActivos = async () => {
 };
 
 // PATCH /api/tickets/:id/cerrar
-export const cerrarTicketCliente = async (id) => {
+export const cerrarTicketCliente = async (id, { calificacion, comentario = "" }) => {
   const data = await peticion(`/${id}/cerrar`, {
     method: "PATCH",
+    body: JSON.stringify({ calificacion, comentario }),
   });
 
   return adaptarTicket(data);
