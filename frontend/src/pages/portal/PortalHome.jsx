@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import {
   ArrowLeft,
   ArrowRight,
   Plus,
   Search,
-  FileText,
   MessageSquare,
   Clock3,
   CheckCircle2,
   AlertCircle,
-  Paperclip,
   Send,
   RefreshCw,
   ChevronRight,
@@ -26,6 +25,13 @@ import {
   obtenerResumenTicketsActivos,
   obtenerTicketsPorPrioridad,
 } from "../../services/ticketService";
+import {
+  ESTADOS_TICKET,
+  ESTADOS_ACTIVOS,
+  ESTADOS_CANCELABLES,
+  CLASES_ESTADO,
+  normalizarEstadoTicket,
+} from "../../config/estadosTicket";
 import EstadoChip from "../../components/EstadoChip";
 import { formatearFecha } from "../../utils/fechas";
 
@@ -90,47 +96,17 @@ const TIPOS_REPORTE = [
 
 const PRIORIDADES = ["Baja", "Media", "Alta", "Crítica"];
 
-const ESTADOS_ACTIVOS = [
-  "Pendiente",
-  "Reabierto",
-  "En Proceso",
-  "En Espera del Cliente",
-];
-
-const ESTADOS_FINALIZADOS = [
-  "Resuelto",
-  "Cerrado",
-  "Cerrado por Inactividad",
-  "Cancelado",
-];
-
 const MOTIVOS_CANCELACION = [
   "Problema resuelto por el usuario",
   "Ticket creado por error",
   "Ya no requiero asistencia",
 ];
 
-// Estados desde los que el cliente puede cancelar (RF-27)
-const ESTADOS_CANCELABLES = ["Pendiente", "En Espera del Cliente"];
-
 const CLASES_PRIORIDAD = {
   Baja: "bg-slate-100 text-slate-600",
   Media: "bg-blue-50 text-blue-700",
   Alta: "bg-amber-50 text-amber-700",
   Crítica: "bg-red-50 text-red-700",
-};
-
-const CLASES_ESTADO = {
-  Pendiente: "border-blue-200 bg-blue-50 text-blue-700",
-  Reabierto: "border-blue-200 bg-blue-50 text-blue-700",
-  "En Proceso": "border-indigo-200 bg-indigo-50 text-indigo-700",
-  "En Espera del Cliente":
-    "border-amber-200 bg-amber-50 text-amber-700",
-  Resuelto: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  Cerrado: "border-slate-200 bg-slate-100 text-slate-600",
-  "Cerrado por Inactividad":
-    "border-slate-200 bg-slate-100 text-slate-600",
-  Cancelado: "border-red-200 bg-red-50 text-red-700",
 };
 
 const fecha = (valor) => {
@@ -145,8 +121,8 @@ const fecha = (valor) => {
 const etiquetaModulo = (modulo) => MODULOS[modulo]?.etiqueta ?? modulo;
 
 const nombreEstado = (estado) => {
-  if (!estado) return "Sin estado";
-  return estado;
+  if (!estado) return "Pendiente";
+  return normalizarEstadoTicket(estado);
 };
 
 const iniciales = (nombre = "Usuario") =>
@@ -158,10 +134,8 @@ const iniciales = (nombre = "Usuario") =>
     .join("")
     .toUpperCase();
 
-const esActivo = (estado) => ESTADOS_ACTIVOS.includes(estado);
-
-const esFinalizado = (estado) =>
-  ESTADOS_FINALIZADOS.includes(estado);
+const esActivo = (estado) =>
+  ESTADOS_ACTIVOS.includes(normalizarEstadoTicket(estado));
 
 // -----------------------------------------------------------------------------
 // COMPONENTE PRINCIPAL
@@ -169,6 +143,8 @@ const esFinalizado = (estado) =>
 
 export default function Inicio() {
   const { usuario } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const [tickets, setTickets] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -210,33 +186,32 @@ export default function Inicio() {
   }, []);
 
   const cargarEstadisticas = async () => {
-  try {
-    setCargandoEstadisticas(true);
-    setErrorEstadisticas(false);
+    try {
+      setCargandoEstadisticas(true);
+      setErrorEstadisticas(false);
 
-    const [resumen, prioridades] = await Promise.all([
-      obtenerResumenTicketsActivos(),
-      obtenerTicketsPorPrioridad(),
-    ]);
+      const [resumen, prioridades] = await Promise.all([
+        obtenerResumenTicketsActivos(),
+        obtenerTicketsPorPrioridad(),
+      ]);
 
-    setResumenActivos(
-      Array.isArray(resumen) ? (resumen[0] ?? {}) : {}
-    );
+      setResumenActivos(
+        Array.isArray(resumen) ? (resumen[0] ?? {}) : {}
+      );
 
-    setTicketsPorPrioridad(
-      Array.isArray(prioridades) ? prioridades : []
-    );
-
-  } catch (error) {
-    console.error("Error cargando estadísticas:", error);
-    setErrorEstadisticas(true);
-  } finally {
-    setCargandoEstadisticas(false);
-  }
-};
+      setTicketsPorPrioridad(
+        Array.isArray(prioridades) ? prioridades : []
+      );
+    } catch (error) {
+      console.error("Error cargando estadísticas:", error);
+      setErrorEstadisticas(true);
+    } finally {
+      setCargandoEstadisticas(false);
+    }
+  };
 
   // ---------------------------------------------------------------------------
-  // RESUMEN
+  // RESUMEN Y FILTRO ACOPLADO
   // ---------------------------------------------------------------------------
 
   const activos = useMemo(
@@ -247,29 +222,31 @@ export default function Inicio() {
   const esperandoRespuesta = useMemo(
     () =>
       tickets.filter(
-        (t) => t.estado === "En Espera del Cliente"
+        (t) => normalizarEstadoTicket(t.estado) === "En Espera del Cliente"
       ),
     [tickets]
   );
 
   const resueltos = useMemo(
-    () => tickets.filter((t) => t.estado === "Resuelto"),
+    () =>
+      tickets.filter(
+        (t) => normalizarEstadoTicket(t.estado) === "Resuelto"
+      ),
     [tickets]
   );
 
   const ticketsFiltrados = useMemo(() => {
+    const termino = busqueda.trim().toLowerCase();
+
     return tickets
       .filter((t) => {
-        const texto = `${t.numero ?? t.id ?? ""} ${t.asunto ?? ""}`
-          .toLowerCase();
-
-        return texto.includes(busqueda.toLowerCase());
+        if (!termino) return true;
+        const texto = `${t.numero ?? t.id ?? ""} ${t.asunto ?? ""}`.toLowerCase();
+        return texto.includes(termino);
       })
       .filter((t) => {
         if (filtroEstado === "Todos") return true;
-        if (filtroEstado === "Activos") return esActivo(t.estado);
-        if (filtroEstado === "Finalizados") return esFinalizado(t.estado);
-        return t.estado === filtroEstado;
+        return normalizarEstadoTicket(t.estado) === filtroEstado;
       })
       .sort(
         (a, b) =>
@@ -297,6 +274,22 @@ export default function Inicio() {
     setVista("detalle");
   };
 
+  useEffect(() => {
+    const ticketId = location.state?.ticketId;
+
+    if (!ticketId || cargando) return;
+
+    const encontrado = tickets.find(
+      (t) => String(t._id ?? t.id) === String(ticketId)
+    );
+
+    if (encontrado) {
+      setTicketSeleccionado(encontrado);
+      setVista("detalle");
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate, tickets, cargando]);
+
   const ticketActualizado = (ticketActualizado) => {
     setTickets((actuales) =>
       actuales.map((t) =>
@@ -316,16 +309,17 @@ export default function Inicio() {
 
   return (
     <div className="min-h-full bg-[#F7F8FA] text-slate-800">
-      <div key={vista}
-  className="mx-auto max-w-[1500px] px-5 py-7 lg:px-8 animate-view">
-
+      <div
+        key={vista}
+        className="mx-auto max-w-[1500px] px-5 py-7 lg:px-8 animate-view"
+      >
         {vista === "inicio" && (
           <VistaInicio
             primerNombre={primerNombre}
             tickets={ticketsFiltrados}
             totalTickets={tickets.length}
-            activos={resumenActivos?.total_activos ?? activos.length}
-esperandoRespuesta={resumenActivos?.en_espera ?? esperandoRespuesta.length}
+            activos={activos.length}
+            esperandoRespuesta={esperandoRespuesta.length}
             resueltos={resueltos.length}
             cargando={cargando}
             errorCarga={errorCarga}
@@ -435,7 +429,6 @@ function VistaInicio({
 
       {/* Contenido principal y panel contextual */}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-
         {/* Listado */}
         <section className="min-w-0 border border-slate-200 bg-white">
           <div className="flex flex-col gap-4 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
@@ -478,11 +471,11 @@ function VistaInicio({
               className="h-10 border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
             >
               <option value="Todos">Todos los estados</option>
-              <option value="Activos">Activos</option>
-              <option value="En Espera del Cliente">
-                Esperando respuesta
-              </option>
-              <option value="Finalizados">Finalizados</option>
+              {ESTADOS_TICKET.map((estado) => (
+                <option key={estado} value={estado}>
+                  {estado}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -543,7 +536,6 @@ function VistaInicio({
 
         {/* Panel contextual derecho */}
         <aside className="space-y-5">
-
           <div className="border border-slate-200 bg-white">
             <div className="border-b border-slate-200 px-5 py-4">
               <h3 className="text-sm font-semibold text-slate-900">
@@ -598,7 +590,6 @@ function VistaInicio({
               Crear solicitud <ArrowRight size={14} className="inline" />
             </button>
           </div>
-
         </aside>
       </div>
     </>
@@ -732,7 +723,6 @@ function VistaCrearTicket({ volver, onCreado }) {
     setError("");
 
     try {
-
       const nuevo = await crearTicket({
         asunto: formulario.asunto.trim(),
         tipoReporte: formulario.tipoReporte,
@@ -780,7 +770,6 @@ function VistaCrearTicket({ volver, onCreado }) {
           </div>
 
           <form onSubmit={enviarTicket} className="space-y-6 px-6 py-6">
-
             {/* Asunto */}
             <Campo
               label="Asunto"
@@ -984,15 +973,14 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
 
   const id = ticket._id ?? ticket.id;
   const numero = ticket.numero ?? id;
-  const estado = nombreEstado(ticket.estado);
 
   // Normalizamos la conversación para la interfaz.
   const mensajes = ticket.comentarios ?? ticket.respuestas ?? [];
 
-  // esActivo() ya excluye Resuelto, Cerrado y Cancelado
   const puedeResponder = esActivo(ticket.estado);
-
-  const puedeCancelar = ESTADOS_CANCELABLES.includes(ticket.estado);
+  const puedeCancelar = ESTADOS_CANCELABLES.includes(
+    normalizarEstadoTicket(ticket.estado)
+  );
 
   const cancelar = async () => {
     if (!motivoCancelacion || cancelando) return;
@@ -1049,7 +1037,6 @@ function VistaDetalleTicket({ ticket, volver, onActualizar }) {
       </button>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-
         {/* Conversación */}
         <section className="min-w-0 border border-slate-200 bg-white">
           <div className="border-b border-slate-200 px-6 py-5">

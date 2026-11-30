@@ -1,8 +1,8 @@
+import { normalizarEstadoTicket } from "../config/estadosTicket.js";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000/api";
 const BASE_URL = `${API_URL.replace(/\/$/, "")}/tickets`;
 
-// Adapta los nombres de MongoDB a los que utiliza PortalHome.
 const adaptarTicket = (t) => {
   if (!t) return null;
 
@@ -10,6 +10,7 @@ const adaptarTicket = (t) => {
     ...t,
     id: t._id,
     numero: t.numero_ticket,
+    estado: normalizarEstadoTicket(t.estado),
     modulo: t.modulo_afectado,
     funcionalidad: t.campos_especificos?.funcionalidad,
     tipoReporte: t.tipo_reporte,

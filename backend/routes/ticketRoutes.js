@@ -25,7 +25,7 @@ const router = express.Router();
 router.use(verificarToken);
 
 
-router.get('/mis-tickets', obtenerMisTickets);
+router.get('/mis-tickets', verificarToken, obtenerMisTickets);
 router.get('/estadisticas/por-estado', contarTicketsPorEstado);
 router.get('/estadisticas/por-prioridad', contarTicketsPorPrioridad);
 router.get('/estadisticas/por-modulo', contarTicketsPorModulo);
