@@ -5,6 +5,9 @@ import {
   Headset,
   ShieldCheck,
   FileSearch,
+  Users,
+  TicketCheck,
+  BarChart3,
 } from "lucide-react";
 
 export const ROLES = {
@@ -94,11 +97,35 @@ export const SIDEBAR_ITEMS = [
     end: true,
   },
   {
-    label: "Administración",
+    label: "Inicio",
     path: "/portal/admin",
-    icon: ShieldCheck,
+    icon: House,
     roles: [ROLES.ADMINISTRADOR],
     end: true,
+  },
+  {
+    label: "Usuarios",
+    path: "/portal/admin/usuarios",
+    icon: Users,
+    roles: [ROLES.ADMINISTRADOR],
+  },
+  {
+    label: "Asignaciones",
+    path: "/portal/admin/asignacion",
+    icon: TicketCheck,
+    roles: [ROLES.ADMINISTRADOR],
+  },
+  {
+    label: "Analítica",
+    path: "/portal/admin/analitica",
+    icon: BarChart3,
+    roles: [ROLES.ADMINISTRADOR],
+  },
+  {
+    label: "Seguridad",
+    path: "/portal/admin/seguridad",
+    icon: ShieldCheck,
+    roles: [ROLES.ADMINISTRADOR],
   },
   {
     label: "Auditoría",

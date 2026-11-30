@@ -1,4 +1,5 @@
 import Ticket from '../models/Ticket.js';
+import TrazabilidadTicket from '../models/TrazabilidadTicket.js';
 
 //tickets por estado
 
@@ -67,15 +68,10 @@ export const contarTicketsPorPrioridad = async (req, res) => {
 };
 
 
-//tickets por módulo afectado
+// Cantidad de tickets por módulo (estadística general del sistema)
 export const contarTicketsPorModulo = async (req, res) => {
   try {
     const resultado = await Ticket.aggregate([
-      {
-        $match: {
-          cliente_id: req.usuario._id
-        }
-      },
       {
         $group: {
           _id: "$modulo_afectado",
@@ -89,11 +85,11 @@ export const contarTicketsPorModulo = async (req, res) => {
       }
     ]);
 
-    res.json(resultado);
+    return res.json(resultado);
 
   } catch (error) {
     console.error("Error al contar tickets por módulo:", error);
-    res.status(500).json({
+    return res.status(500).json({
       message: "Error al obtener los tickets por módulo"
     });
   }
@@ -346,6 +342,112 @@ export const obtenerTicketsConCliente = async (req, res) => {
     console.error("Error al consultar tickets con cliente:", error);
     res.status(500).json({
       message: "Error al obtener los tickets con información del cliente"
+    });
+  }
+};
+
+// Tiempo de resolución de los tickets
+export const obtenerTiemposResolucion = async (req, res) => {
+  try {
+    const resultado = await Ticket.aggregate([
+      {
+        $lookup: {
+          from: "trazabilidad_ticket",
+          localField: "_id",
+          foreignField: "ticket_id",
+          as: "trazabilidad"
+        }
+      },
+      {
+        $unwind: "$trazabilidad"
+      },
+      {
+        $project: {
+          numero_ticket: 1,
+          asunto: 1,
+          fecha_creacion: 1,
+          eventos_resolucion: {
+            $filter: {
+              input: "$trazabilidad.historial_eventos",
+              as: "evento",
+              cond: {
+                $eq: ["$$evento.estado_nuevo", "Resuelto"]
+              }
+            }
+          }
+        }
+      },
+      {
+        $match: {
+          "eventos_resolucion.0": { $exists: true }
+        }
+      },
+      {
+        $project: {
+          numero_ticket: 1,
+          asunto: 1,
+          fecha_resolucion: {
+            $arrayElemAt: ["$eventos_resolucion.fecha", 0]
+          },
+          tiempo_resolucion_min: {
+            $divide: [
+              {
+                $subtract: [
+                  { $arrayElemAt: ["$eventos_resolucion.fecha", 0] },
+                  "$fecha_creacion"
+                ]
+              },
+              60000
+            ]
+          }
+        }
+      },
+      {
+        $sort: {
+          fecha_resolucion: -1
+        }
+      }
+    ]);
+
+    return res.json(resultado);
+
+  } catch (error) {
+    console.error("Error al obtener tiempos de resolución:", error);
+    return res.status(500).json({
+      message: "Error al obtener los tiempos de resolución"
+    });
+  }
+};
+
+// Cantidad de tickets asignados a cada agente
+export const obtenerCargaLaboralAgentes = async (req, res) => {
+  try {
+    const resultado = await Ticket.aggregate([
+      {
+        $match: {
+          agente_id: { $ne: null, $exists: true }
+        }
+      },
+      {
+        $group: {
+          _id: "$agente_id",
+          agente_nombre: { $first: "$agente_nombre" },
+          total_tickets: { $sum: 1 }
+        }
+      },
+      {
+        $sort: {
+          total_tickets: -1
+        }
+      }
+    ]);
+
+    return res.json(resultado);
+
+  } catch (error) {
+    console.error("Error al obtener la carga laboral:", error);
+    return res.status(500).json({
+      message: "Error al obtener la carga laboral de los agentes"
     });
   }
 };

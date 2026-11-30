@@ -16,6 +16,7 @@ const adaptarTicket = (t) => {
     tipoReporte: t.tipo_reporte,
     createdAt: t.fecha_creacion,
     agenteNombre: t.agente_nombre,
+    agenteId: t.agente_id,
 
     comentarios: (t.comentarios ?? []).map((c) => ({
       _id: c._id,

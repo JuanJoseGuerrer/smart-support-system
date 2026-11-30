@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Ticket from '../models/Ticket.js';
 import Counter from '../models/Counter.js';
+import User from '../models/User.js';
 import { evaluarPermisoTicket } from '../config/planes.js';
 import { registrarTrazabilidad } from '../services/ticketService.js';
 
@@ -323,6 +324,8 @@ export const obtenerTicketsGestion = async (req, res) => {
       filtro.agente_id = idUsuario(req);
     } else if (asignacion === 'sin_asignar') {
       filtro.$or = [{ agente_id: null }, { agente_id: { $exists: false } }];
+    } else if (asignacion === 'asignados') {
+      filtro.agente_id = { $ne: null };
     }
 
     if (buscar && buscar.trim()) {
@@ -391,12 +394,48 @@ export const asignarTicket = async (req, res) => {
         .json({ message: 'No se puede asignar un ticket cerrado o cancelado' });
     }
 
+    const agenteId = req.body?.agente_id;
+
+    if (!agenteId || !mongoose.isValidObjectId(agenteId)) {
+      return res.status(400).json({
+        message: 'Debes seleccionar un agente válido.',
+      });
+    }
+
+    const agente = await User.findById(agenteId).select(
+      'primer_nombre primer_apellido roles estado'
+    );
+
+    if (!agente) {
+      return res.status(404).json({
+        message: 'El agente seleccionado no existe.',
+      });
+    }
+
+    const rolesAgente = Array.isArray(agente.roles)
+    ? agente.roles
+    : [agente.roles];
+
+    if (!rolesAgente.includes('Agente de Soporte')) {
+      return res.status(400).json({
+        message: 'El usuario seleccionado no tiene el rol de Agente de Soporte.',
+      });
+    }
+
+    if (agente.estado !== 'activo') {
+      return res.status(400).json({
+        message: 'No puedes asignar tickets a un agente inactivo.',
+      });
+    }
+
     const estadoAnterior = ticket.estado;
     const agenteAnterior = ticket.agente_nombre || null;
 
-    ticket.agente_id = req.body?.agente_id || idUsuario(req);
-    ticket.agente_nombre =
-      req.body?.agente_nombre || nombreUsuario(req.usuario);
+    ticket.agente_id = agente._id;
+    ticket.agente_nombre = [
+      agente.primer_nombre,
+      agente.primer_apellido,
+    ].filter(Boolean).join(' ');
 
     if (ticket.estado === 'Pendiente') {
       ticket.estado = 'En Proceso';

@@ -10,6 +10,8 @@ import {
   contarComentariosPorTicket,
   obtenerResumenTicketsActivos,
   obtenerTicketsConCliente,
+  obtenerTiemposResolucion,
+  obtenerCargaLaboralAgentes,
 } from '../controllers/statisticsController.js';
 import {
   obtenerMisTickets,
@@ -36,12 +38,27 @@ router.get('/mis-tickets', obtenerMisTickets);
 router.get('/cola', verificarRol(...ROLES_SOPORTE), obtenerTicketsGestion);
 router.get('/estadisticas/por-estado', contarTicketsPorEstado);
 router.get('/estadisticas/por-prioridad', contarTicketsPorPrioridad);
-router.get('/estadisticas/por-modulo', contarTicketsPorModulo);
+router.get(
+  '/estadisticas/por-modulo',
+  verificarRol('Administrador', 'Admin'),
+  contarTicketsPorModulo
+);
 router.get('/estadisticas/recientes', obtenerTicketsRecientes);
 router.get('/estadisticas/por-mes', contarTicketsPorMes);
 router.get('/estadisticas/comentarios', contarComentariosPorTicket);
 router.get('/estadisticas/activos', obtenerResumenTicketsActivos);
 router.get('/estadisticas/con-clientes', obtenerTicketsConCliente);
+router.get(
+  '/estadisticas/tiempos-resolucion',
+  verificarRol('Administrador', 'Admin'),
+  obtenerTiemposResolucion
+);
+
+router.get(
+  '/estadisticas/carga-laboral',
+  verificarRol('Administrador', 'Admin'),
+  obtenerCargaLaboralAgentes
+);
 
 // Creación y rutas por :id
 router.post('/', crearTicket);

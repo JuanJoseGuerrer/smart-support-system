@@ -12,6 +12,10 @@ import Tickets from "./pages/portal/Tickets";
 import PortalAgente from "./pages/portal/PortalAgente";
 import PortalAdmin from "./pages/portal/PortalAdmin";
 import PortalAuditoria from "./pages/portal/PortalAuditoria";
+import PortalAsignacion from "./pages/portal/PortalAsignacion";
+import PortalUsuarios from "./pages/portal/PortalUsuarios";
+import PortalAnalitica from "./pages/portal/PortalAnalitica";
+import PortalSeguridad from "./pages/portal/PortalSeguridad";
 
 function RedireccionPortal() {
   const { usuario } = useAuth();
@@ -41,6 +45,10 @@ export default function App() {
 
           <Route element={<ProtectedRoute rolesPermitidos={[ROLES.ADMINISTRADOR]} />}>
             <Route path="admin" element={<PortalAdmin />} />
+            <Route path="admin/usuarios" element={<PortalUsuarios />} />
+            <Route path="admin/asignacion" element={<PortalAsignacion />} />
+            <Route path="admin/analitica" element={<PortalAnalitica />} />
+            <Route path="admin/seguridad" element={<PortalSeguridad />} />
           </Route>
 
           <Route element={<ProtectedRoute rolesPermitidos={[ROLES.AUDITOR]} />}>

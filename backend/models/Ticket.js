@@ -115,7 +115,7 @@ const ticketSchema = new mongoose.Schema(
       createdAt: "fecha_creacion",
       updatedAt: "fecha_actualizacion"
     },
-  }
+  },
 );
 
 const Ticket = mongoose.model("Ticket", ticketSchema);
